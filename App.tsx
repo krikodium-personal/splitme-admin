@@ -30,6 +30,8 @@ import { isSupabaseConfigured, supabase } from './supabase';
 import logoClaro from './assets/gustati-wordmark-slogan-claro.svg';
 import logoOscuro from './assets/gustati-wordmark-slogan-oscuro.svg';
 import logoIso from './assets/gustati-isologo-naranja.svg';
+import logoHorizClaro from './assets/gustati-horizontal-compacto-sin-slogan-claro.svg';
+import logoHorizOscuro from './assets/gustati-horizontal-compacto-sin-slogan-oscuro.svg';
 import './skin.css';
 
 interface PaymentToast {
@@ -604,11 +606,14 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
               {!restaurant && chainInfo && <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{chainInfo.name}</span>}
               {!restaurant && !chainInfo && profile?.role === 'super_admin' && <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-gray-200">Panel Central</span>}
             </div>
-            <img
-              src={oscuro ? logoOscuro : logoClaro}
-              alt="Gustati.app — Pide, comparte y disfruta"
-              className="hidden lg:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-11 w-auto pointer-events-none select-none"
-            />
+            {/* En el panel del restaurante el protagonista es su marca: Gustati va en el pie */}
+            {profile?.role !== 'restaurant_admin' && (
+              <img
+                src={oscuro ? logoOscuro : logoClaro}
+                alt="Gustati.app — Pide, comparte y disfruta"
+                className="hidden lg:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-11 w-auto pointer-events-none select-none"
+              />
+            )}
             <div className="flex items-center gap-3">
               <button
                 onClick={alternarTema}
@@ -651,9 +656,17 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
         </main>
       </div>
 
-      <footer className="py-3 text-center text-xs text-gray-400 border-t border-gray-100 bg-white">
-        Powered by Gustati.app <span className="text-gray-300 ml-1">· v{import.meta.env.VITE_APP_VERSION ?? '1.0.0'}</span>
-      </footer>
+      {profile?.role === 'restaurant_admin' ? (
+        <footer className="py-3 px-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-gray-500 border-t border-gray-100 bg-white">
+          <img src={oscuro ? logoHorizOscuro : logoHorizClaro} alt="Gustati.app" className="h-6 w-auto select-none" />
+          <span>Pide, comparte y disfruta</span>
+          <span className="text-gray-300">v{import.meta.env.VITE_APP_VERSION ?? '1.0.0'}</span>
+        </footer>
+      ) : (
+        <footer className="py-3 text-center text-xs text-gray-400 border-t border-gray-100 bg-white">
+          Powered by Gustati.app <span className="text-gray-300 ml-1">· v{import.meta.env.VITE_APP_VERSION ?? '1.0.0'}</span>
+        </footer>
+      )}
     </div>
   );
 };
