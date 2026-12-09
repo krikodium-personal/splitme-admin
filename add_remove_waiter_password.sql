@@ -1,0 +1,1 @@
+-- Migración quitar_password_de_waiters (ya aplicada): alter table public.waiters drop column password; la contraseña vive solo en Supabase Auth.
