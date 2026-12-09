@@ -286,7 +286,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
     );
   };
 
-  const btnActivo = 'px-3 py-2 rounded-lg text-xs font-medium border border-indigo-600 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-600';
+  const btnActivo = 'px-3 py-2 rounded-lg text-xs font-medium border border-emerald-600 bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600';
   const btn = 'px-3 py-2 rounded-lg text-xs font-medium border border-gray-200 bg-white hover:bg-gray-50 text-gray-700';
 
   return (
