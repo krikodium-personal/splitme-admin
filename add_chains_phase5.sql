@@ -1,0 +1,3 @@
+-- Fase 5 (aplicada vía migración fase5_menu_compartido_pedidos): promotion_applies_to(), stock por local en
+-- menú compartido (decrement_menu_item_stock), precio base con ajuste del local y promos del restaurante por alcance
+-- en trg_order_items_promo_before_insert/update y sync_order_total_amount. Ver la migración en Supabase para el código.
