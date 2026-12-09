@@ -2191,34 +2191,34 @@ const OrdersPage: React.FC = () => {
             {showClosedOrders ? 'Órdenes archivadas y pagadas' : 'Operaciones activas en salón y cocina'}
           </p>
         </div>
-        {/* Controles: Toggle y contador */}
+        {/* Controles en una sola fila: contador, acción y toggle a la derecha */}
         <div className="flex flex-wrap items-center gap-4">
-          {/* Toggle Switch */}
-          <div className="flex items-center gap-3 bg-white px-4 py-2 rounded-2xl border border-gray-100 shadow-sm">
-            <button
-              onClick={() => {
-                setArchivedPeriodMenuOpen(false);
-                updateURL({ closed: null });
-              }}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all ${
-                !showClosedOrders
-                  ? 'bg-indigo-600 text-white shadow-md'
-                  : 'text-gray-500 hover:text-indigo-600'
-              }`}
-            >
-              <BellRing size={14} /> Abiertas
-            </button>
-            <button
-              onClick={() => updateURL({ closed: 'true' })}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all ${
-                showClosedOrders
-                  ? 'bg-emerald-600 text-white shadow-md'
-                  : 'text-gray-500 hover:text-emerald-600'
-              }`}
-            >
-              <Archive size={14} /> Archivadas
-            </button>
-          </div>
+          {/* Contador de mesas activas / órdenes archivadas */}
+        <div className={`px-6 py-3 rounded-2xl border border-gray-100 shadow-sm ${
+          showClosedOrders 
+            ? 'bg-emerald-50 border-emerald-100' 
+            : 'bg-indigo-50 border-indigo-100'
+        }`}>
+          {toggleLoading ? (
+            <div className="flex items-center gap-4">
+              <div className="h-9 w-16 bg-gray-200 rounded-lg animate-pulse"></div>
+              <div className="h-3 bg-gray-200 rounded animate-pulse w-40"></div>
+            </div>
+          ) : (
+            <div className="flex items-end gap-3">
+              <div className={`text-3xl font-black tracking-tighter leading-none ${
+                showClosedOrders ? 'text-emerald-600' : 'text-indigo-600'
+              }`}>
+                {orders.length}
+              </div>
+              <div className={`text-[10px] font-black uppercase tracking-widest ${
+                showClosedOrders ? 'text-emerald-600' : 'text-indigo-600'
+              }`}>
+                {showClosedOrders ? 'Órdenes Archivadas' : 'Mesas Activas'}
+              </div>
+            </div>
+          )}
+        </div>
           {/* Botón Archivar (a la derecha del toggle, para que el toggle no cambie de lugar) */}
           {!showClosedOrders && (
             <button
@@ -2359,33 +2359,33 @@ const OrdersPage: React.FC = () => {
               )}
             </div>
           )}
+          {/* Toggle Switch */}
+          <div className="ml-auto flex items-center gap-3 bg-white px-4 py-2 rounded-2xl border border-gray-100 shadow-sm">
+            <button
+              onClick={() => {
+                setArchivedPeriodMenuOpen(false);
+                updateURL({ closed: null });
+              }}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all ${
+                !showClosedOrders
+                  ? 'bg-indigo-600 text-white shadow-md'
+                  : 'text-gray-500 hover:text-indigo-600'
+              }`}
+            >
+              <BellRing size={14} /> Abiertas
+            </button>
+            <button
+              onClick={() => updateURL({ closed: 'true' })}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all ${
+                showClosedOrders
+                  ? 'bg-emerald-600 text-white shadow-md'
+                  : 'text-gray-500 hover:text-emerald-600'
+              }`}
+            >
+              <Archive size={14} /> Archivadas
+            </button>
+          </div>
         </div>
-      </div>
-
-      <div className={`w-full px-6 py-4 rounded-2xl border border-gray-100 shadow-sm ${
-        showClosedOrders 
-          ? 'bg-emerald-50 border-emerald-100' 
-          : 'bg-indigo-50 border-indigo-100'
-      }`}>
-        {toggleLoading ? (
-          <div className="flex items-center gap-4">
-            <div className="h-9 w-16 bg-gray-200 rounded-lg animate-pulse"></div>
-            <div className="h-3 bg-gray-200 rounded animate-pulse w-40"></div>
-          </div>
-        ) : (
-          <div className="flex items-end gap-3">
-            <div className={`text-3xl font-black tracking-tighter leading-none ${
-              showClosedOrders ? 'text-emerald-600' : 'text-indigo-600'
-            }`}>
-              {orders.length}
-            </div>
-            <div className={`text-[10px] font-black uppercase tracking-widest ${
-              showClosedOrders ? 'text-emerald-600' : 'text-indigo-600'
-            }`}>
-              {showClosedOrders ? 'Órdenes Archivadas' : 'Mesas Activas'}
-            </div>
-          </div>
-        )}
       </div>
 
       {errorMsg && (() => {
