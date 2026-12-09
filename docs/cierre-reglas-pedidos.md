@@ -1,6 +1,6 @@
 # Diseño: cierre de las reglas públicas de pedidos
 
-Estado: **propuesta, sin implementar**. Fecha: 2026-12-09. Base: Supabase `hqaiuywzklrwywdhmqxw`.
+Estado: **Fase 1 aplicada** (migración `fase1_cerrar_reglas_pedidos`, 2026-12-09); Fases 2 y 3 pendientes. Reversión: `docs/rollback-politicas-pedidos.sql`. Base: Supabase `hqaiuywzklrwywdhmqxw`.
 
 ## 1. Qué se puede hacer hoy sin iniciar sesión
 
@@ -121,3 +121,16 @@ Cada fase es una migración con su script inverso (re-crear las políticas guard
 - Qué lee `anon` de `waiter_notifications` y `order_batches` en la app de comensales (si nada, se quita la lectura).
 - Si `guest-payment-selected-push` y el trigger de `order_batches` corren con los permisos de quien escribe.
 - Si la app de meseros escribe columnas de `orders` o `order_items` que `anon` no necesita (para no recortarlas a los meseros por error; ellos van por `authenticated`).
+
+## 8. Resultado de la Fase 1 (2026-12-09)
+
+Aplicada tal como se diseñó, con estas precisiones:
+- Se confirmó que la app de comensales **no escribe** `order_guests.individual_amount`, por lo que no se concedió; tampoco `orders.status`/`total_amount` después de crear el pedido.
+- `unit_price` se mantiene escribible para `anon` (Fase 2 lo cierra).
+- Ayudantes en el esquema `private`: `order_is_open`, `order_staff`, `waiter_staff`, `item_in_order_scope`, `table_in_restaurant`, `batch_is_empty`.
+- Meseros y administradores operan con `private.is_waiter_or_manager`; los administradores de local/cadena y el super admin siguen igual.
+- Se mantuvo la lectura pública de las 5 tablas (Fase 3).
+
+Pruebas: 43 comprobaciones por REST (flujo legítimo del comensal, 19 ataques sin sesión, mesero del local y de otro local, pedido cerrado) y un recorrido completo con las apps reales (comensal crea pedido, agrega plato, envía a cocina, elige efectivo; mesero marca pagado, avanza el envío a servido y cierra la mesa).
+
+Pendiente detectado: el aviso «Avisar al mesero» del pago en efectivo no creó fila en `waiter_notifications` (la inserción por REST sí funciona); conviene revisar si ese botón debía generarla. Y la confirmación de pago hecha desde el navegador (`payments` / `paid = true`) ya no tenía efecto porque `payments` no admite escritura de comensales: se retira en la Fase 2.
