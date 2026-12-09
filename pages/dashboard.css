@@ -1,17 +1,19 @@
-/* Dashboard del panel. Tokens de Asana (design system) + naranja Gustati como único acento.
+/* Dashboard del panel. Estructura y proporciones de Asana + paleta Gustati:
+   crema #FAF6F0 (fondos), naranja #DC6E2D (acciones y estado activo), dorado #E8B04B (datos y resaltados), marrón #3B2820 (texto).
    Tipografía: TWK Lausanne es de pago y no está instalada; cae a Helvetica Neue. */
 .gdash {
-  --gd-bg: #ffffff;
+  --gd-bg: #faf6f0;
   --gd-surface: #ffffff;
-  --gd-border: #f3f3f3;
-  --gd-line: #e4e6e8;
-  --gd-text: #0d0d0d;
-  --gd-muted: #646f79;
-  --gd-primary: #0d0d0d;
-  --gd-on-primary: #ffffff;
+  --gd-border: #f0e8dc;
+  --gd-line: #e2d6c4;
+  --gd-text: #3b2820;
+  --gd-muted: #7a6a5f;
   --gd-accent: #dc6e2d;
-  --gd-on-accent: #0d0d0d;
-  --gd-shadow: rgba(0, 0, 0, 0.15) 0px 2px 8px 0px;
+  --gd-on-accent: #2a1913;
+  --gd-accent-soft: #fbe9dc;
+  --gd-gold: #e8b04b;
+  --gd-gold-soft: #fbf0d9;
+  --gd-shadow: rgba(59, 40, 32, 0.12) 0px 2px 8px 0px;
   --gd-r-sm: 4px;
   --gd-r-md: 8px;
   --gd-r-lg: 20px;
@@ -36,8 +38,8 @@
   --gd-line: #263243;
   --gd-text: #e6ebf1;
   --gd-muted: #9aa7b5;
-  --gd-primary: #e6ebf1;
-  --gd-on-primary: #0d0d0d;
+  --gd-accent-soft: rgba(220, 110, 45, 0.2);
+  --gd-gold-soft: rgba(232, 176, 75, 0.14);
   --gd-shadow: rgba(0, 0, 0, 0.4) 0px 2px 8px 0px;
 }
 
@@ -57,7 +59,7 @@
   border: 1px solid var(--gd-line); border-radius: var(--gd-r-md); cursor: pointer;
   transition: background-color var(--gd-base) var(--gd-ease), border-color var(--gd-base) var(--gd-ease), transform var(--gd-fast) var(--gd-ease);
 }
-.gd-btn:hover { border-color: var(--gd-muted); }
+.gd-btn:hover { border-color: var(--gd-accent); }
 .gd-btn:active { transform: scale(0.98); }
 .gd-btn svg { color: var(--gd-muted); }
 .gd-btn .gd-chev { transition: transform var(--gd-base) var(--gd-ease); }
@@ -73,7 +75,7 @@
   transition: background-color var(--gd-base) var(--gd-ease);
 }
 .gd-opt:hover:not(:disabled) { background: var(--gd-border); }
-.gd-opt[aria-pressed="true"] { background: var(--gd-primary); color: var(--gd-on-primary); font-weight: 500; }
+.gd-opt[aria-pressed="true"] { background: var(--gd-accent-soft); color: var(--gd-text); font-weight: 500; box-shadow: inset 0 0 0 1px var(--gd-accent); }
 .gd-opt:disabled { color: var(--gd-muted); opacity: 0.5; cursor: not-allowed; }
 .gd-sub { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--gd-border); }
 .gd-opts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
@@ -119,7 +121,7 @@
 .gd-rank-n { color: var(--gd-muted); font-variant-numeric: tabular-nums; }
 .gd-rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gd-rank-qty { color: var(--gd-muted); font-variant-numeric: tabular-nums; text-align: right; }
-.gd-bar { grid-column: 2 / 3; height: 8px; border-radius: var(--gd-r-sm); background: var(--gd-accent); transform-origin: left center; }
+.gd-bar { grid-column: 2 / 3; height: 8px; border-radius: var(--gd-r-sm); background: var(--gd-gold); transform-origin: left center; }
 @media (prefers-reduced-motion: no-preference) {
   .gd-bar { animation: gd-grow var(--gd-slow) var(--gd-ease) both; }
   @keyframes gd-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -147,10 +149,11 @@
 }
 .gd-input::placeholder { color: var(--gd-muted); }
 .gd-input:hover { border-color: var(--gd-muted); }
+.gd-input:focus { border-color: var(--gd-accent); }
 .gd-search .gd-input { padding-left: 40px; width: 280px; }
-.gd-btn-primary { background: var(--gd-primary); color: var(--gd-on-primary); border-color: var(--gd-primary); }
+.gd-btn-primary { background: var(--gd-accent); color: var(--gd-on-accent); border-color: var(--gd-accent); }
 .gd-btn-primary svg { color: inherit; }
-.gd-btn-primary:hover { border-color: var(--gd-primary); opacity: 0.88; }
+.gd-btn-primary:hover { border-color: var(--gd-accent); filter: brightness(1.07); }
 .gd-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .gd-btn-icon { padding: 8px; min-width: 44px; justify-content: center; }
 
@@ -175,7 +178,7 @@
   background: var(--gd-surface); border: 1px solid var(--gd-border); border-radius: var(--gd-r-lg); box-shadow: var(--gd-shadow);
   transition: border-color var(--gd-base) var(--gd-ease), transform var(--gd-base) var(--gd-ease);
 }
-.gd-rest:hover { border-color: var(--gd-muted); transform: translateY(-2px); }
+.gd-rest:hover { border-color: var(--gd-accent); transform: translateY(-2px); }
 .gd-rest:active { transform: translateY(0); }
 .gd-rest-top { display: flex; align-items: center; gap: 16px; }
 .gd-logo { width: 48px; height: 48px; flex: none; border-radius: var(--gd-r-md); overflow: hidden; background: var(--gd-border); display: flex; align-items: center; justify-content: center; font-weight: 500; color: var(--gd-muted); }
@@ -194,7 +197,7 @@
 .gd-fee-table th { padding: 12px 16px; font-weight: 500; color: var(--gd-muted); border-bottom: 1px solid var(--gd-border); white-space: nowrap; }
 .gd-fee-table td { padding: 12px 16px; vertical-align: middle; }
 .gd-fee-table tr + tr td { border-top: 1px solid var(--gd-border); }
-.gd-fee-table tr[data-active="true"] td { background: var(--gd-border); }
+.gd-fee-table tr[data-active="true"] td { background: var(--gd-gold-soft); }
 .gd-fee-table .gd-input { width: auto; }
 .gd-w-tx { width: 112px; } .gd-w-ars { width: 176px; } .gd-w-bps { width: 96px; } .gd-w-label { min-width: 224px; width: 100%; }
 .gd-fee-actions { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -204,3 +207,6 @@
 
 /* Evita que tablas anchas ensanchen la tarjeta (el scroll queda dentro de .gd-fee-wrap) */
 .gdash, .gdash .gd-card { min-width: 0; max-width: 100%; }
+
+/* Tarjeta destacada (facturación): fondo dorado muy suave */
+.gd-card.gd-hero { background: var(--gd-gold-soft); border-color: transparent; }

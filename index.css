@@ -42,6 +42,9 @@
   border-width: 2px !important;
 }
 
+/* Fondo base del panel en modo claro: crema Gustati en lugar de gris frío */
+:root { --color-gray-50: #faf6f0; }
+
 /* ===== Modo oscuro del panel =====
    Se activa con la clase .tema-oscuro en la raíz del panel (App.tsx). El login ya es oscuro y queda fuera.
    Los utilitarios de Tailwind leen estas variables, así que remapear la escala de grises invierte todo el panel.

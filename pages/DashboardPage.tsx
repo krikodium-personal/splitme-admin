@@ -741,7 +741,7 @@ const DashboardPage: React.FC = () => {
       </header>
 
       <div className="gd-grid">
-        <section className="gd-card gd-s7" aria-labelledby="gd-facturacion">
+        <section className="gd-card gd-s7 gd-hero" aria-labelledby="gd-facturacion">
           <h2 id="gd-facturacion">Facturación pagada</h2>
           {loading ? (
             <div className="gd-skel gd-skel-lg" aria-hidden="true" />
