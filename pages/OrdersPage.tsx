@@ -1577,7 +1577,7 @@ const OrdersPage: React.FC = () => {
       // Datos del producto para armar los mensajes y registrar el motivo
       const { data: item } = await (supabase as any)
         .from('order_items')
-        .select('id, order_id, quantity, guest_id, guest_name, menu_items(name), orders(restaurant_id, table_id, tables(table_number))')
+        .select('id, order_id, batch_id, menu_item_id, quantity, unit_price, guest_id, guest_name, menu_items(name), orders(restaurant_id, table_id, tables(table_number))')
         .eq('id', orderItemId)
         .maybeSingle();
 
@@ -1602,6 +1602,10 @@ const OrdersPage: React.FC = () => {
           order_id: item.order_id,
           restaurant_id: ord?.restaurant_id ?? null,
           table_number: mesa,
+          batch_id: item.batch_id ?? null,
+          menu_item_id: item.menu_item_id ?? null,
+          unit_price: item.unit_price ?? null,
+          amount: item.unit_price != null ? Number(item.unit_price) * (item.quantity ?? 1) : null,
           guest_id: item.guest_id ?? null,
           guest_name: item.guest_name ?? null,
           item_name: name,

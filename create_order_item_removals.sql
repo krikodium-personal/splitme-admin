@@ -36,3 +36,7 @@ end $$;
 create trigger order_item_removal_notify_waiter after insert on public.order_item_removals
   for each row execute function public.trg_order_item_removal_notify_waiter();
 alter publication supabase_realtime add table public.order_item_removals;
+
+-- Segunda migración (aplicada): precio y envío del producto quitado, para mostrarlo tachado al comensal
+alter table public.order_item_removals
+  add column batch_id uuid, add column menu_item_id uuid, add column unit_price numeric, add column amount numeric;
