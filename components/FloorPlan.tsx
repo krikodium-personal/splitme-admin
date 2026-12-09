@@ -118,7 +118,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
     setLayout(p => { const t = { ...p.tables }; delete t[id]; return { ...p, tables: t }; });
     setSelTable(null);
   };
-  const rotateSel = () => setLayout(p => ({ ...p, items: p.items.map(i => i.id === selItem ? { ...i, rot: (i.rot + 90) % 360 } : i) }));
+  const rotateSel = (deg = 90) => setLayout(p => ({ ...p, items: p.items.map(i => i.id === selItem ? { ...i, rot: (i.rot + deg + 360) % 360 } : i) }));
   const addVertex = (i: number) => setLayout(p => {
     const a = p.room[i], b = p.room[(i + 1) % p.room.length];
     const room = [...p.room]; room.splice(i + 1, 0, { x: snap((a.x + b.x) / 2), y: snap((a.y + b.y) / 2) });
@@ -207,7 +207,9 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-100">
               <span className="text-xs text-gray-500 mr-1">Selección:</span>
               {selected && <>
-                <button className={btn + ' flex items-center gap-1'} onClick={rotateSel}><RotateCw size={14} /> Girar 90°</button>
+                <button className={btn + ' flex items-center gap-1'} onClick={() => rotateSel(90)}><RotateCw size={14} /> Girar 90°</button>
+                <button className={btn} onClick={() => rotateSel(-15)}>↺ 15°</button>
+                <button className={btn} onClick={() => rotateSel(15)}>↻ 15°</button>
                 <button className={btn + ' flex items-center gap-1 text-rose-600'} onClick={() => setConfirmDel(selected.id)}><Trash2 size={14} /> Eliminar</button>
               </>}
               {selTable && layout.tables[selTable] && <>
@@ -241,7 +243,13 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
                 {i.type === 'columna'
                   ? <rect x={-i.w / 2} y={-i.h / 2} width={i.w} height={i.h} fill={def.fill} stroke={isSel ? '#dc6e2d' : def.stroke} strokeWidth={isSel ? 4 : 2} />
                   : <rect x={-i.w / 2} y={-i.h / 2} width={i.w} height={i.h} rx={i.type === 'pared' ? 0 : 4} fill={def.fill} stroke={isSel ? '#dc6e2d' : def.stroke} strokeWidth={isSel ? 4 : 2} />}
-                {def.label && <text textAnchor="middle" dy="0.35em" fontSize={13} fontWeight={600} fill={i.type === 'cocina' ? '#fff' : '#3b2820'} style={{ pointerEvents: 'none' }}>{def.label}</text>}
+                {def.label && (() => {
+                  // El texto sigue la dirección larga de la forma y se achica hasta caber dentro de ella
+                  const vertical = i.h > i.w;
+                  const largo = vertical ? i.h : i.w, ancho = vertical ? i.w : i.h;
+                  const fs = Math.max(6, Math.min(13, ancho * 0.7, (largo - 8) / (def.label.length * 0.6)));
+                  return <text textAnchor="middle" dy="0.35em" fontSize={fs} fontWeight={600} transform={vertical ? 'rotate(-90)' : undefined} fill={i.type === 'cocina' ? '#fff' : '#3b2820'} style={{ pointerEvents: 'none' }}>{def.label}</text>;
+                })()}
                 {i.type === 'escalera' && Array.from({ length: 5 }).map((_, k) => <line key={k} x1={-i.w / 2} x2={i.w / 2} y1={-i.h / 2 + ((k + 1) * i.h) / 6} y2={-i.h / 2 + ((k + 1) * i.h) / 6} stroke="#8a6d4b" strokeWidth={1} style={{ pointerEvents: 'none' }} />)}
                 {editing && isSel && <rect x={i.w / 2 - 7} y={i.h / 2 - 7} width={14} height={14} rx={3} fill="#dc6e2d" style={{ cursor: 'nwse-resize' }}
                   onPointerDown={e => startDrag(e, { kind: 'resize', id: i.id })} />}
