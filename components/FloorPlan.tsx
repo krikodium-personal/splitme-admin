@@ -82,6 +82,8 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<Drag>(null);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  useEffect(() => { (supabase as any).from('restaurants').select('logo_url').eq('id', restaurantId).maybeSingle().then(({ data }: any) => setLogoUrl(data?.logo_url ?? null)); }, [restaurantId]);
   const [alerts, setAlerts] = useState<Set<string>>(new Set());
   const [detailTable, setDetailTable] = useState<string | null>(null);
   const [detail, setDetail] = useState<any[] | null>(null);
@@ -275,7 +277,12 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
   return (
     <div className="fixed inset-0 z-[60] bg-gray-50 overflow-y-auto p-4 md:p-6 space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-medium text-gray-900">Plano del salón{restaurantName ? <span className="text-gray-400"> · {restaurantName}</span> : null}</h1>
+        <div className="flex items-center gap-4 min-w-0">
+          {logoUrl
+            ? <img src={logoUrl} alt={restaurantName || 'Logo del local'} className="w-14 h-14 rounded-full object-cover border border-gray-100 shrink-0" />
+            : restaurantName ? <span className="text-gray-400 text-lg shrink-0">{restaurantName}</span> : null}
+          <h1 className="text-2xl font-medium text-gray-900">Plano del salón</h1>
+        </div>
         <button onClick={() => { if (editing) cancel(); onExit(); }} className={btn + ' flex items-center gap-1'}><X size={14} /> Salir del plano</button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
