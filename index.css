@@ -41,3 +41,68 @@
   animation: pulse-warning 1.5s infinite ease-in-out;
   border-width: 2px !important;
 }
+
+/* ===== Modo oscuro del panel =====
+   Se activa con la clase .tema-oscuro en la raíz del panel (App.tsx). El login ya es oscuro y queda fuera.
+   Los utilitarios de Tailwind leen estas variables, así que remapear la escala de grises invierte todo el panel.
+   Los tonos 600/700 de color se dejan intactos (son fondos de botones con texto blanco); sus usos como TEXTO
+   se aclaran más abajo. */
+.tema-oscuro {
+  color-scheme: dark;
+  --color-gray-50: #0b1017;
+  --color-gray-100: #1c2634;
+  --color-gray-200: #263243;
+  --color-gray-300: #3b4a5f;
+  --color-gray-400: #7b8798;
+  --color-gray-500: #94a0b1;
+  --color-gray-600: #adb7c5;
+  --color-gray-700: #c8d0db;
+  --color-gray-800: #dfe4ea;
+  --color-gray-900: #f2f5f8;
+  --color-slate-50: #0b1017;
+  --color-slate-100: #1c2634;
+  --color-slate-200: #263243;
+  --color-slate-300: #3b4a5f;
+  --color-slate-400: #7b8798;
+  --color-slate-500: #94a0b1;
+  --color-slate-600: #adb7c5;
+  --color-slate-700: #c8d0db;
+  --color-slate-800: #dfe4ea;
+  --color-slate-900: #f2f5f8;
+  /* Tintes suaves (fondos y bordes de avisos, etiquetas, etc.) */
+  --color-indigo-50: #1b1f3b;  --color-indigo-100: #272c58;
+  --color-emerald-50: #0f2a22; --color-emerald-100: #16392f;
+  --color-green-50: #0f2a22;   --color-green-100: #16392f;
+  --color-rose-50: #331a22;    --color-rose-100: #4a2330;
+  --color-red-50: #331a1a;     --color-red-100: #4a2323;
+  --color-amber-50: #33260f;   --color-amber-100: #4a3512;
+  --color-yellow-50: #33300f;  --color-yellow-100: #494412;
+}
+.tema-oscuro .bg-white,
+.tema-oscuro .hover\:bg-white:hover { background-color: #131c27; }
+.tema-oscuro .border-white { border-color: #131c27; }
+/* Skeletons y barras de fondo que usan gray-200 como relleno */
+.tema-oscuro .bg-gray-200 { background-color: #263243; }
+/* Texto de color: más claro para que se lea sobre fondo oscuro */
+.tema-oscuro .text-indigo-500, .tema-oscuro .text-indigo-600 { color: #818cf8; }
+.tema-oscuro .text-indigo-700, .tema-oscuro .text-indigo-800 { color: #a5b4fc; }
+.tema-oscuro .text-emerald-600, .tema-oscuro .text-green-600 { color: #34d399; }
+.tema-oscuro .text-emerald-700, .tema-oscuro .text-green-700 { color: #6ee7b7; }
+.tema-oscuro .text-rose-500, .tema-oscuro .text-rose-600, .tema-oscuro .text-red-500, .tema-oscuro .text-red-600 { color: #fb7185; }
+.tema-oscuro .text-rose-700, .tema-oscuro .text-red-700 { color: #fda4af; }
+.tema-oscuro .text-amber-600, .tema-oscuro .text-amber-500 { color: #fbbf24; }
+.tema-oscuro .text-amber-700, .tema-oscuro .text-amber-800 { color: #fcd34d; }
+.tema-oscuro .border-indigo-200 { border-color: #353b78; }
+.tema-oscuro .border-emerald-200 { border-color: #1f5143; }
+.tema-oscuro .border-rose-200, .tema-oscuro .border-red-200 { border-color: #66303f; }
+.tema-oscuro .border-amber-200 { border-color: #66491a; }
+/* Texto sobre fondos de color sólido (botones): se mantiene blanco */
+.tema-oscuro .bg-indigo-600, .tema-oscuro .bg-indigo-700, .tema-oscuro .bg-emerald-500, .tema-oscuro .bg-emerald-600,
+.tema-oscuro .bg-red-600, .tema-oscuro .bg-slate-800 { color: #fff; }
+.tema-oscuro .bg-slate-800 { background-color: #334155; }
+/* Aviso parpadeante de pedidos nuevos */
+.tema-oscuro .animate-pulse-warning { animation-name: pulse-warning-oscuro; }
+@keyframes pulse-warning-oscuro {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,.5); border-color: #f59e0b; background-color: #33260f; }
+  50% { box-shadow: 0 0 0 10px rgba(245,158,11,0); border-color: #fbbf24; background-color: #131c27; }
+}

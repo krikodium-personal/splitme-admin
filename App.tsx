@@ -4,7 +4,7 @@ import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate, Navigate 
 import { 
   LayoutDashboard, PlusCircle, List, Settings, LogOut, ShoppingBag,
   Store, Users, Grid, AlertTriangle, Loader2, Globe, ShieldCheck, RefreshCw,
-  MessageSquareQuote, BarChart3, Bell, X, CheckCircle2, DollarSign, Menu, FolderTree, Image, BrainCircuit, Percent
+  MessageSquareQuote, BarChart3, Bell, X, CheckCircle2, DollarSign, Menu, FolderTree, Image, BrainCircuit, Percent, Moon, Sun
 } from 'lucide-react';
 import CreateItemPage from './pages/CreateItemPage';
 import MenuListPage from './pages/MenuListPage';
@@ -89,6 +89,17 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
   const restaurant = isSuper ? selectedRestaurant : ownRestaurant;
   const [toasts, setToasts] = useState<PaymentToast[]>([]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // Modo oscuro del panel: se guarda en el navegador. Por defecto claro, como hasta ahora.
+  const [oscuro, setOscuro] = useState(() => {
+    try { return localStorage.getItem('splitme-admin-tema') === 'oscuro'; } catch { return false; }
+  });
+  const alternarTema = () => {
+    setOscuro(prev => {
+      const next = !prev;
+      try { localStorage.setItem('splitme-admin-tema', next ? 'oscuro' : 'claro'); } catch {}
+      return next;
+    });
+  };
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const paymentMethodAudioRef = useRef<HTMLAudioElement | null>(null);
   const [newBatchesCount, setNewBatchesCount] = useState(0);
@@ -440,7 +451,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
   };
 
   return (
-    <div className="flex flex-col h-[100dvh] overflow-hidden bg-gray-50 relative">
+    <div className={`flex flex-col h-[100dvh] overflow-hidden bg-gray-50 relative ${oscuro ? 'tema-oscuro' : ''}`}>
       <div className="fixed top-6 right-6 z-[100] flex flex-col gap-3 pointer-events-none">
         {toasts.map(toast => (
           <div 
@@ -553,6 +564,14 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
               {!restaurant && profile?.role === 'super_admin' && <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-gray-200">Panel Central</span>}
             </div>
             <div className="flex items-center gap-3">
+              <button
+                onClick={alternarTema}
+                className="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-500"
+                aria-label={oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+                title={oscuro ? 'Modo claro' : 'Modo oscuro'}
+              >
+                {oscuro ? <Sun size={20} /> : <Moon size={20} />}
+              </button>
               <div className="text-right hidden sm:block">
                 <p className="text-xs font-bold text-gray-800">{profile?.full_name}</p>
                 <p className="text-[10px] text-gray-400 uppercase font-black">{profile?.role}</p>
