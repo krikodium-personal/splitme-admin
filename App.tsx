@@ -537,7 +537,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
         }`}
       >
         <div className="flex items-center justify-between mb-10">
-          <div className="flex items-center space-x-3 min-w-0 flex-1">
+          <div className="flex items-center justify-center space-x-3 min-w-0 flex-1">
             {restaurant?.logo_url ? (
               <div className="w-[100px] h-[100px] rounded-full overflow-hidden bg-gray-100 shrink-0 flex items-center justify-center border border-gray-100">
                 <img src={restaurant.logo_url} alt={restaurant.name} className="w-full h-full object-cover" />
@@ -571,7 +571,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
 
       <div className="flex flex-1 min-h-0 overflow-hidden">
         {!sinBarra && <aside className="w-64 shrink-0 bg-white border-r border-gray-100 hidden md:flex flex-col p-6 overflow-y-auto">
-          <div className="flex items-center space-x-3 mb-10 min-w-0">
+          <div className="flex items-center justify-center space-x-3 mb-10 min-w-0">
             {restaurant?.logo_url ? (
               <div className="w-[100px] h-[100px] rounded-full overflow-hidden bg-gray-100 shrink-0 flex items-center justify-center border border-gray-100">
                 <img src={restaurant.logo_url} alt={restaurant.name} className="w-full h-full object-cover" />
