@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '../supabase';
-import { CURRENT_RESTAURANT } from '../types';
-import { Trash2, Plus, Eye, EyeOff, Loader2, X, Pencil, Search, Percent, AlertTriangle, CalendarDays, Clock, Receipt } from 'lucide-react';
+import { getMenuScope, menuOwnerOr, contentOwnerOr, contentOwnerFields, appliesToLocal } from '../lib/menuScope';
+import LocalesScopeModal, { LocalOption } from '../components/LocalesScopeModal';
+import { Trash2, Plus, Eye, EyeOff, Loader2, X, Pencil, Search, Percent, AlertTriangle, CalendarDays, Clock, Receipt, MapPin } from 'lucide-react';
 
 type PromoType = 'nxm' | 'percent' | 'fixed_price' | 'amount_off' | 'second_unit' | 'bill_tiers';
 
@@ -249,6 +250,17 @@ const validateForm = (f: FormState): string | null => {
 };
 
 const PromotionsPage: React.FC = () => {
+  // Alcance: en la ruta del restaurante (cadena) las promociones aplican a todos sus locales o a los elegidos;
+  // en un local se ven, solo lectura, las del restaurante que le aplican.
+  const scope = getMenuScope();
+  const esCadena = scope?.kind === 'chain';
+  // Un restaurante con menú propio por local no tiene productos en común: a nivel restaurante solo sirve la promo por monto de cuenta
+  const soloCuenta = esCadena && scope?.mode === 'per_local';
+  const [inherited, setInherited] = useState<Promotion[]>([]);
+  const [locales, setLocales] = useState<LocalOption[]>([]);
+  const [promoLocales, setPromoLocales] = useState<Record<string, string[]>>({});
+  const [formLocales, setFormLocales] = useState<string[]>([]);
+  const [showScope, setShowScope] = useState(false);
   const [promotions, setPromotions] = useState<Promotion[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItemOption[]>([]);
@@ -267,29 +279,34 @@ const PromotionsPage: React.FC = () => {
   }, []);
 
   const fetchAll = async () => {
-    if (!CURRENT_RESTAURANT?.id) return;
+    if (!scope) return;
     setLoading(true);
+    const db = supabase as any;
     const [{ data: promos, error }, { data: cats }, { data: items }] = await Promise.all([
-      supabase
-        .from('promotions')
-        .select('*, promotion_menu_items(menu_item_id)')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id)
+      db.from('promotions')
+        .select(esCadena ? '*, promotion_menu_items(menu_item_id), promotion_locales(restaurant_id)' : '*, promotion_menu_items(menu_item_id)')
+        .or(contentOwnerOr())
         .order('created_at', { ascending: false }),
-      supabase
-        .from('categories')
-        .select('id, name, parent_id, sort_order')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id)
-        .order('sort_order', { ascending: true }),
-      supabase
-        .from('menu_items')
-        .select('id, name, category_id, price')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id)
-        .order('sort_order', { ascending: true }),
+      db.from('categories').select('id, name, parent_id, sort_order').or(menuOwnerOr()).order('sort_order', { ascending: true }),
+      db.from('menu_items').select('id, name, category_id, price').or(menuOwnerOr()).order('sort_order', { ascending: true }),
     ]);
     if (error) console.error('Error cargando promociones:', error);
-    setPromotions((promos || []) as unknown as Promotion[]);
+    const own: any[] = promos || [];
+    setPromotions(own as Promotion[]);
     setCategories(cats || []);
     setMenuItems(items || []);
+
+    if (esCadena && scope.chainId) {
+      const map: Record<string, string[]> = {};
+      own.forEach(p => { map[p.id] = (p.promotion_locales || []).map((x: any) => x.restaurant_id); });
+      setPromoLocales(map);
+      const { data: locs } = await db.from('restaurants').select('id, name, address').eq('chain_id', scope.chainId).order('name');
+      setLocales(locs || []);
+    } else if (scope.chainId) {
+      const { data: chainRows } = await db.from('promotions').select('*, promotion_menu_items(menu_item_id), promotion_locales(restaurant_id)')
+        .eq('chain_id', scope.chainId).is('restaurant_id', null).order('created_at', { ascending: false });
+      setInherited((chainRows || []).filter((p: any) => appliesToLocal((p.promotion_locales || []).map((x: any) => x.restaurant_id), scope.restaurantId)));
+    }
     setLoading(false);
   };
 
@@ -316,19 +333,20 @@ const PromotionsPage: React.FC = () => {
     const { error } = await supabase.from('promotions').update(patch).eq('id', promo.id);
     if (error) {
       setPromotions(prev => prev.map(p => (p.id === promo.id ? promo : p)));
-      alert('No se pudo actualizar la promoción. Probá de nuevo.');
+      alert('No se pudo actualizar la promoción. Prueba de nuevo.');
     }
   };
 
   const deletePromotion = async (promo: Promotion) => {
     if (!confirm(`¿Eliminar la promoción "${promo.name}"?`)) return;
     const { error } = await supabase.from('promotions').delete().eq('id', promo.id);
-    if (error) { alert('No se pudo eliminar la promoción. Probá de nuevo.'); return; }
+    if (error) { alert('No se pudo eliminar la promoción. Prueba de nuevo.'); return; }
     setPromotions(prev => prev.filter(p => p.id !== promo.id));
   };
 
   const openForm = (promo?: Promotion) => {
-    setForm(promo ? formFromPromotion(promo) : { ...EMPTY_FORM });
+    setForm(promo ? formFromPromotion(promo) : { ...EMPTY_FORM, ...(soloCuenta ? { type: 'bill_tiers' as PromoType, tiers: DEFAULT_TIERS.map(t => ({ ...t })) } : {}) });
+    setFormLocales(promo ? (promoLocales[promo.id] || []) : []);
     setFormError(null);
     setSearch('');
   };
@@ -358,7 +376,7 @@ const PromotionsPage: React.FC = () => {
   };
 
   const savePromotion = async () => {
-    if (!form || !CURRENT_RESTAURANT?.id) return;
+    if (!form || !scope) return;
     const validation = validateForm(form);
     if (validation) { setFormError(validation); return; }
     setFormError(null);
@@ -388,7 +406,7 @@ const PromotionsPage: React.FC = () => {
     } else {
       const { data, error } = await supabase
         .from('promotions')
-        .insert({ ...payload, restaurant_id: CURRENT_RESTAURANT.id })
+        .insert({ ...payload, ...contentOwnerFields() })
         .select('id')
         .single();
       if (error || !data) { setSaving(false); setFormError(`No se pudo crear la promoción: ${error?.message ?? ''}`); return; }
@@ -401,7 +419,25 @@ const PromotionsPage: React.FC = () => {
       ? { error: deleteError }
       : await supabase.from('promotion_menu_items').insert(linkedItemIds.map(menu_item_id => ({ promotion_id: promoId, menu_item_id })));
 
+    // Alcance de la promoción del restaurante: sin locales elegidos = todos
+    let scopeError: any = null;
+    if (esCadena && !insertError) {
+      const dbs = supabase as any;
+      const del = await dbs.from('promotion_locales').delete().eq('promotion_id', promoId);
+      scopeError = del.error;
+      if (!del.error && formLocales.length > 0) {
+        const ins = await dbs.from('promotion_locales').insert(formLocales.map(restaurant_id => ({ promotion_id: promoId, restaurant_id })));
+        scopeError = ins.error;
+      }
+    }
+
     setSaving(false);
+    if (scopeError) {
+      patchForm({ id: promoId });
+      setFormError(`La promoción se guardó pero no sus locales: ${scopeError.message}. Prueba guardar de nuevo.`);
+      fetchAll();
+      return;
+    }
     if (insertError) {
       patchForm({ id: promoId });
       setFormError(`La promoción se guardó pero no sus productos: ${insertError.message}. Probá guardar de nuevo.`);
@@ -502,7 +538,7 @@ const PromotionsPage: React.FC = () => {
             <div>
               <label className={labelClass}>Tipo</label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {TYPE_OPTIONS.map(t => (
+                {TYPE_OPTIONS.filter(t => !soloCuenta || t.id === 'bill_tiers').map(t => (
                   <button
                     key={t.id}
                     type="button"
@@ -708,6 +744,16 @@ const PromotionsPage: React.FC = () => {
               <p className="text-[11px] text-gray-400 mt-1">Vacío = todo el día. Puede cruzar la medianoche (ej.: 22:00 a 02:00). Hora de Argentina.</p>
             </div>
 
+            {esCadena && (
+              <div>
+                <label className={labelClass}>Locales</label>
+                <button type="button" onClick={() => setShowScope(true)} className="flex items-center gap-2 px-3 py-2 rounded-xl border border-gray-200 hover:border-indigo-300 text-sm font-medium text-gray-700">
+                  <MapPin size={14} className="text-indigo-500" />
+                  {formLocales.length === 0 || formLocales.length === locales.length ? `Todos los locales (${locales.length})` : `${formLocales.length} de ${locales.length} locales`}
+                </button>
+              </div>
+            )}
+
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" checked={f.active} onChange={e => patchForm({ active: e.target.checked })} className="accent-indigo-600" />
               <span className="text-sm text-gray-700">Promoción activa</span>
@@ -735,6 +781,39 @@ const PromotionsPage: React.FC = () => {
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
+      {showScope && (
+        <LocalesScopeModal
+          title="Promoción del restaurante"
+          locales={locales}
+          selectedIds={formLocales}
+          onSave={ids => { setFormLocales(ids); setShowScope(false); }}
+          onClose={() => setShowScope(false)}
+        />
+      )}
+      {esCadena && (
+        <div className="mb-6 p-4 bg-indigo-50 border border-indigo-100 rounded-2xl text-sm text-indigo-700 font-medium">
+          Estas promociones son del restaurante: valen en todos sus locales o solo en los que elijas.
+          {soloCuenta && ' Como cada local tiene su propio menú, aquí solo se pueden crear promociones por monto de cuenta; las de productos se crean en cada local.'}
+        </div>
+      )}
+      {!esCadena && inherited.length > 0 && (
+        <div className="mb-6 space-y-3">
+          <p className="text-[10px] font-black uppercase text-gray-400 tracking-widest">Del restaurante (se editan en el panel del restaurante)</p>
+          {inherited.map(promo => (
+            <div key={promo.id} className={`flex items-center gap-4 bg-gray-50 border border-gray-200 rounded-2xl p-3 ${!promo.active ? 'opacity-60' : ''}`}>
+              <div className="shrink-0 min-w-[72px] px-2.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-sm font-bold text-center">{badgeText(promo)}</div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="text-sm font-semibold text-gray-800 truncate">{promo.name}</p>
+                  {renderStatus(promo)}
+                </div>
+                <p className="text-xs text-gray-400 truncate">{scheduleSummary(promo)}</p>
+              </div>
+              <span className="px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-indigo-50 text-indigo-600 shrink-0">Restaurante</span>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Promociones</h1>
@@ -774,6 +853,11 @@ const PromotionsPage: React.FC = () => {
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="text-sm font-semibold text-gray-800 truncate">{promo.name}</p>
                     {renderStatus(promo)}
+                    {esCadena && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-500 flex items-center gap-1">
+                        <MapPin size={10} />{(promoLocales[promo.id] || []).length === 0 ? 'Todos los locales' : `${(promoLocales[promo.id] || []).length} de ${locales.length} locales`}
+                      </span>
+                    )}
                   </div>
                   {promo.type === 'bill_tiers' ? (
                     <p className="text-xs text-gray-500 truncate flex items-center gap-1.5">

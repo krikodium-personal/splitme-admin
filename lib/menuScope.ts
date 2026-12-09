@@ -64,3 +64,23 @@ export const menuScopeKey = (s: MenuScope | null = getMenuScope()): string =>
 /** Prefijo de rutas: el menú central vive bajo /super-admin/chain/:id */
 export const menuPath = (path: string, s: MenuScope | null = getMenuScope()): string =>
   s?.kind === 'chain' ? `/super-admin/chain/${s.chainId}${path}` : path;
+
+/**
+ * Banners y promociones: sus filas propias son del restaurante (cadena) en la ruta del restaurante y del local en la
+ * ruta del local, sin importar el modo de menú (a diferencia de platos y categorías).
+ */
+export const contentOwnerOr = (s: MenuScope | null = getMenuScope()): string => {
+  if (!s) return 'id.is.null';
+  if (s.kind === 'chain' && s.chainId) return `and(chain_id.eq.${s.chainId},restaurant_id.is.null)`;
+  return `restaurant_id.eq.${s.restaurantId}`;
+};
+
+export const contentOwnerFields = (s: MenuScope | null = getMenuScope()): { restaurant_id: string | null; chain_id?: string | null } => {
+  if (!s) return { restaurant_id: null };
+  if (s.kind === 'chain') return { restaurant_id: null, chain_id: s.chainId };
+  return { restaurant_id: s.restaurantId };
+};
+
+/** ¿Una fila del restaurante (con sus locales elegidos) aplica a este local? Sin locales elegidos = todos. */
+export const appliesToLocal = (localeIds: string[] | undefined, restaurantId: string | null): boolean =>
+  !localeIds || localeIds.length === 0 || (!!restaurantId && localeIds.includes(restaurantId));

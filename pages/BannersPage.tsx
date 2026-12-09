@@ -1,8 +1,9 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../supabase';
-import { CURRENT_RESTAURANT } from '../types';
-import { Trash2, GripVertical, Upload, Plus, Eye, EyeOff, Loader2, Check, X, Link2, LayoutGrid, ShoppingCart, ImagePlus, Megaphone } from 'lucide-react';
+import { Trash2, GripVertical, Upload, Plus, Eye, EyeOff, Loader2, Check, X, Link2, LayoutGrid, ShoppingCart, ImagePlus, Megaphone, MapPin } from 'lucide-react';
+import { getMenuScope, menuOwnerOr, contentOwnerOr, contentOwnerFields, menuScopeKey, appliesToLocal } from '../lib/menuScope';
+import LocalesScopeModal, { LocalOption } from '../components/LocalesScopeModal';
 
 type Placement = 'home' | 'category';
 
@@ -46,6 +47,15 @@ const BannersPage: React.FC = () => {
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItemOption[]>([]);
   const [tab, setTab] = useState<Placement>('home');
+  // Alcance: en la ruta del restaurante (cadena) los banners aplican a todos sus locales o a los elegidos;
+  // en un local se ven, solo lectura, los banners del restaurante que le aplican.
+  const scope = getMenuScope();
+  const esCadena = scope?.kind === 'chain';
+  const [inherited, setInherited] = useState<Banner[]>([]);
+  const [locales, setLocales] = useState<LocalOption[]>([]);
+  const [bannerLocales, setBannerLocales] = useState<Record<string, string[]>>({});
+  const [scopeBanner, setScopeBanner] = useState<Banner | null>(null);
+  const [savingScope, setSavingScope] = useState(false);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -62,29 +72,43 @@ const BannersPage: React.FC = () => {
   useEffect(() => { fetchBanners(); }, []);
 
   const fetchBanners = async () => {
-    if (!CURRENT_RESTAURANT?.id) return;
+    if (!scope) return;
     setLoading(true);
+    const db = supabase as any;
     const [{ data }, { data: cats }, { data: items }] = await Promise.all([
-      supabase
-        .from('banners')
-        .select('*')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id)
-        .order('sort_order', { ascending: true }),
-      supabase
-        .from('categories')
-        .select('id, name, parent_id, sort_order')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id)
-        .order('sort_order', { ascending: true }),
-      supabase
-        .from('menu_items')
-        .select('id, name, category_id, price')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id)
-        .order('sort_order', { ascending: true }),
+      db.from('banners').select(esCadena ? '*, banner_locales(restaurant_id)' : '*').or(contentOwnerOr()).order('sort_order', { ascending: true }),
+      db.from('categories').select('id, name, parent_id, sort_order').or(menuOwnerOr()).order('sort_order', { ascending: true }),
+      db.from('menu_items').select('id, name, category_id, price').or(menuOwnerOr()).order('sort_order', { ascending: true }),
     ]);
-    setBanners(data || []);
+    const own: any[] = data || [];
+    setBanners(own);
     setCategories(cats || []);
     setMenuItems(items || []);
+
+    if (esCadena && scope.chainId) {
+      const map: Record<string, string[]> = {};
+      own.forEach(b => { map[b.id] = (b.banner_locales || []).map((x: any) => x.restaurant_id); });
+      setBannerLocales(map);
+      const { data: locs } = await db.from('restaurants').select('id, name, address').eq('chain_id', scope.chainId).order('name');
+      setLocales(locs || []);
+    } else if (scope.chainId) {
+      const { data: chainRows } = await db.from('banners').select('*, banner_locales(restaurant_id)')
+        .eq('chain_id', scope.chainId).is('restaurant_id', null).order('sort_order', { ascending: true });
+      setInherited((chainRows || []).filter((b: any) => appliesToLocal((b.banner_locales || []).map((x: any) => x.restaurant_id), scope.restaurantId)));
+    }
     setLoading(false);
+  };
+
+  const saveBannerScope = async (ids: string[]) => {
+    if (!scopeBanner) return;
+    setSavingScope(true);
+    const db = supabase as any;
+    const del = await db.from('banner_locales').delete().eq('banner_id', scopeBanner.id);
+    const ins = del.error || ids.length === 0 ? del : await db.from('banner_locales').insert(ids.map(restaurant_id => ({ banner_id: scopeBanner.id, restaurant_id })));
+    setSavingScope(false);
+    if (ins.error) { alert(`No se pudo guardar el alcance: ${ins.error.message}`); return; }
+    setBannerLocales(prev => ({ ...prev, [scopeBanner.id]: ids }));
+    setScopeBanner(null);
   };
 
   const visibleBanners = banners.filter(b => placementOf(b) === tab);
@@ -101,7 +125,7 @@ const BannersPage: React.FC = () => {
   const uploadImage = async (file: File) => {
     const ext = file.name.split('.').pop();
     const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-    const filePath = `${CURRENT_RESTAURANT!.id}/${fileName}`;
+    const filePath = `${menuScopeKey()}/${fileName}`;
     const { error: uploadError } = await supabase.storage.from('banners').upload(filePath, file);
     if (uploadError) { console.error('Upload error:', uploadError); return null; }
     return supabase.storage.from('banners').getPublicUrl(filePath).data.publicUrl;
@@ -114,7 +138,7 @@ const BannersPage: React.FC = () => {
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files: File[] = Array.from(e.target.files || []);
-    if (!files.length || !CURRENT_RESTAURANT?.id) return;
+    if (!files.length || !scope) return;
     setUploading(true);
     let sortOrder = nextSortOrder();
     for (const file of files) {
@@ -122,7 +146,7 @@ const BannersPage: React.FC = () => {
       if (!publicUrl) continue;
       const { data: inserted } = await supabase
         .from('banners')
-        .insert({ restaurant_id: CURRENT_RESTAURANT.id, image_url: publicUrl, sort_order: sortOrder++, active: true, placement: 'home' })
+        .insert({ ...contentOwnerFields(), image_url: publicUrl, sort_order: sortOrder++, active: true, placement: 'home' })
         .select()
         .single();
       if (inserted) setBanners(prev => [...prev, inserted as unknown as Banner]);
@@ -132,11 +156,11 @@ const BannersPage: React.FC = () => {
   };
 
   const createCategoryBanner = async () => {
-    if (!CURRENT_RESTAURANT?.id) return;
+    if (!scope) return;
     setCreating(true);
     const { data: inserted } = await supabase
       .from('banners')
-      .insert({ restaurant_id: CURRENT_RESTAURANT.id, placement: 'category', title: 'Nuevo banner', sort_order: nextSortOrder(), active: true })
+      .insert({ ...contentOwnerFields(), placement: 'category', title: 'Nuevo banner', sort_order: nextSortOrder(), active: true })
       .select()
       .single();
     if (inserted) setBanners(prev => [...prev, inserted as unknown as Banner]);
@@ -282,6 +306,12 @@ const BannersPage: React.FC = () => {
 
   const renderActions = (banner: Banner) => (
     <div className="flex items-center gap-2 shrink-0">
+      {esCadena && (
+        <button onClick={() => setScopeBanner(banner)} className="flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-indigo-50 text-gray-500 hover:text-indigo-600 text-xs font-bold transition-colors" title="Elegir en qué locales se muestra">
+          <MapPin size={14} />
+          {(bannerLocales[banner.id] || []).length === 0 ? 'Todos los locales' : `${(bannerLocales[banner.id] || []).length} de ${locales.length} locales`}
+        </button>
+      )}
       <button onClick={() => updateBanner(banner, { active: !banner.active })} className="p-2 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors" title={banner.active ? 'Ocultar' : 'Mostrar'}>
         {banner.active ? <Eye size={18} /> : <EyeOff size={18} />}
       </button>
@@ -393,6 +423,21 @@ const BannersPage: React.FC = () => {
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
+      {scopeBanner && (
+        <LocalesScopeModal
+          title={scopeBanner.title || 'Banner'}
+          locales={locales}
+          selectedIds={bannerLocales[scopeBanner.id] || []}
+          saving={savingScope}
+          onSave={saveBannerScope}
+          onClose={() => setScopeBanner(null)}
+        />
+      )}
+      {esCadena && (
+        <div className="mb-6 p-4 bg-indigo-50 border border-indigo-100 rounded-2xl text-sm text-indigo-700 font-medium">
+          Estos banners son del restaurante: se muestran en todos sus locales o solo en los que elijas.
+        </div>
+      )}
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Banners</h1>
@@ -440,6 +485,22 @@ const BannersPage: React.FC = () => {
           </button>
         ))}
       </div>
+
+      {!esCadena && inherited.filter(b => placementOf(b) === tab).length > 0 && (
+        <div className="mb-6 space-y-3">
+          <p className="text-[10px] font-black uppercase text-gray-400 tracking-widest">Del restaurante (se editan en el panel del restaurante)</p>
+          {inherited.filter(b => placementOf(b) === tab).map(b => (
+            <div key={b.id} className={`flex items-center gap-4 bg-gray-50 border border-gray-200 rounded-2xl p-3 ${!b.active ? 'opacity-50' : ''}`}>
+              {b.image_url && <img src={b.image_url} alt="" className="w-24 h-12 object-cover rounded-xl bg-gray-100 shrink-0" />}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-gray-800 truncate">{b.title || 'Banner sin título'}</p>
+                {b.description && <p className="text-xs text-gray-400 truncate">{b.description}</p>}
+              </div>
+              <span className="px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-indigo-50 text-indigo-600 shrink-0">Restaurante</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {loading ? (
         <div className="flex items-center justify-center h-48 text-gray-400">

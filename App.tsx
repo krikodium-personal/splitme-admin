@@ -88,7 +88,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
   const isRestaurantRoute = isSuper && !location.pathname.startsWith('/super-admin');
   // Pantallas de un restaurante (cadena): /super-admin/chain/:id y su menú central
   const chainIdFromPath = isSuper ? location.pathname.match(/^\/super-admin\/chain\/([^/]+)/)?.[1] : undefined;
-  const isChainMenuRoute = !!chainIdFromPath && /^\/super-admin\/chain\/[^/]+\/(menu|create|edit|menu-structure)/.test(location.pathname);
+  const isChainMenuRoute = !!chainIdFromPath && /^\/super-admin\/chain\/[^/]+\/(menu|create|edit|menu-structure|banners|promotions)/.test(location.pathname);
   const [chainInfo, setChainInfo] = useState<{ id: string; name: string; menu_mode: MenuMode } | null>(null);
   useEffect(() => {
     if (!chainIdFromPath) { setChainInfo(null); return; }
@@ -417,6 +417,9 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
       <SidebarLink to="/super-admin" icon={Globe} label="Inicio" onMobileClick={close} />
       <div className="px-4 py-2 mt-4 text-xs font-black text-gray-400 uppercase tracking-widest truncate">{chainInfo?.name || 'Cargando...'}</div>
       <SidebarLink to={`/super-admin/chain/${chainIdFromPath}`} icon={Store} label="Locales y modo de menú" onMobileClick={close} />
+      <div className="px-4 pt-4 pb-1 text-[10px] font-black text-gray-300 uppercase tracking-widest">Del restaurante</div>
+      <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/banners`} icon={Image} label="Banners" onMobileClick={close} />
+      <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/promotions`} icon={Percent} label="Promociones" onMobileClick={close} />
       {chainInfo && chainInfo.menu_mode !== 'per_local' && (
         <>
           <div className="px-4 pt-4 pb-1 text-[10px] font-black text-gray-300 uppercase tracking-widest">Menú central</div>
@@ -725,6 +728,8 @@ const App: React.FC = () => {
                     <Route path="/super-admin/chain/:chainId/create" element={<CreateItemPage />} />
                     <Route path="/super-admin/chain/:chainId/edit/:id" element={<CreateItemPage />} />
                     <Route path="/super-admin/chain/:chainId/menu-structure" element={<ManagedMenuStructurePage />} />
+                    <Route path="/super-admin/chain/:chainId/banners" element={<BannersPage />} />
+                    <Route path="/super-admin/chain/:chainId/promotions" element={<PromotionsPage />} />
                     <Route path="/super-admin/restaurant/:id" element={<RestaurantDetailsPage />} />
                     <Route path="/super-admin/restaurant/:id/users" element={<RestaurantUsersPage />} />
                     {/* Pantallas de administración del restaurante que el super admin está administrando */}
