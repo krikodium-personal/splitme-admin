@@ -1,0 +1,36 @@
+/* Capa de estilo Gustati para las pantallas del panel que todavía usan utilidades de Tailwind.
+   Lleva al resto del admin al mismo lenguaje del Dashboard y el Panel Global (proporciones de Asana + paleta Gustati):
+   menos peso tipográfico, sin mayúsculas forzadas, radios 8/20 px, sombras suaves y cálidas.
+   Va sin @layer a propósito: así gana a las utilidades de Tailwind sin tocar cada pantalla. */
+.gskin {
+  --gk-shadow: rgba(59, 40, 32, 0.12) 0px 2px 8px 0px;
+  font-family: "TWK Lausanne", "Helvetica Neue", Helvetica, sans-serif;
+}
+.tema-oscuro.gskin { --gk-shadow: rgba(0, 0, 0, 0.4) 0px 2px 8px 0px; }
+
+/* Tipografía: pesos y mayúsculas */
+.gskin .font-black, .gskin .font-extrabold, .gskin .font-bold, .gskin .font-semibold { font-weight: 500; }
+.gskin .uppercase { text-transform: none; }
+.gskin .tracking-widest, .gskin .tracking-wider, .gskin .tracking-wide { letter-spacing: 0; }
+.gskin .tracking-tighter, .gskin .tracking-tight { letter-spacing: -0.01em; }
+.gskin .italic { font-style: normal; }
+
+/* Tamaños: nada por debajo de 13 px; titulares a 30 px */
+.gskin .text-\[8px\], .gskin .text-\[9px\], .gskin .text-\[10px\], .gskin .text-\[11px\], .gskin .text-xs { font-size: 13px; line-height: 1.4; }
+.gskin .text-3xl { font-size: 24px; line-height: 1.2; }
+.gskin .text-4xl, .gskin .text-5xl, .gskin .text-6xl { font-size: 30px; line-height: 1.2; letter-spacing: -0.02em; }
+
+/* Radios: controles 8 px, tarjetas 20 px */
+.gskin .rounded-lg, .gskin .rounded-xl, .gskin .rounded-2xl { border-radius: 8px; }
+.gskin .rounded-3xl, .gskin .rounded-\[1\.5rem\], .gskin .rounded-\[2rem\], .gskin .rounded-\[2\.5rem\],
+.gskin .rounded-\[3rem\], .gskin .rounded-\[4rem\] { border-radius: 20px; }
+
+/* Sombras suaves */
+.gskin .shadow, .gskin .shadow-sm, .gskin .shadow-md, .gskin .shadow-lg, .gskin .shadow-xl, .gskin .shadow-2xl,
+.gskin [class*="shadow-indigo"], .gskin [class*="shadow-amber"], .gskin [class*="shadow-emerald"], .gskin [class*="shadow-rose"] { box-shadow: var(--gk-shadow); }
+.gskin .shadow-none { box-shadow: none; }
+
+/* Animaciones de entrada: respetar prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .gskin .animate-in { animation: none; }
+}

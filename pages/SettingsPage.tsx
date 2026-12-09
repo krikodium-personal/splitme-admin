@@ -166,7 +166,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) {
-        setPaymentMessage({ type: 'error', text: 'Iniciá sesión de nuevo para conectar Mercado Pago.' });
+        setPaymentMessage({ type: 'error', text: 'Inicia sesión de nuevo para conectar Mercado Pago.' });
         return;
       }
 
@@ -607,7 +607,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
                     </div>
 
                     <p className="text-sm text-gray-600 font-medium leading-relaxed">
-                      Conectá el vendedor con OAuth. Para desarrollo, activá «Modo prueba» y autorizá con el usuario <strong>vendedor</strong> de prueba de tu app en el panel de MP.
+                      Conecta el vendedor con OAuth. Para desarrollo, activa «Modo prueba» y autoriza con el usuario <strong>vendedor</strong> de prueba de tu app en el panel de MP.
                     </p>
 
                     <label className="flex items-start gap-3 text-xs font-semibold text-gray-700 cursor-pointer rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3">
@@ -619,20 +619,20 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
                       />
                       <span className="leading-relaxed">
                         <strong>Modo prueba (sandbox)</strong> — OAuth guarda tokens <strong>TEST-</strong> del vendedor test.
-                        Desactivá solo cuando conectes la cuenta real del restaurante.
+                        Desactiva solo cuando conectes la cuenta real del restaurante.
                       </span>
                     </label>
 
                     <div className="rounded-2xl border border-[#009EE3]/20 bg-white p-5 space-y-4">
                       {paymentConfig?.oauth_requires_reconnect && (
                         <p className="text-xs text-rose-700 bg-rose-50 border border-rose-100 rounded-xl px-4 py-3 font-semibold">
-                          La conexión expiró o fue revocada. Volvé a conectar Mercado Pago.
+                          La conexión expiró o fue revocada. Vuelve a conectar Mercado Pago.
                         </p>
                       )}
                       {paymentConfig?.oauth_test_mode && paymentConfig?.oauth_connected_at && (
                         <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-3 font-semibold leading-relaxed">
                           Modo prueba activo. Vendedor {paymentConfig.user_account ? `${paymentConfig.user_account}` : 'conectado'}.
-                          En invitados pagá con tarjetas de prueba (titular APRO).
+                          En invitados paga con tarjetas de prueba (titular APRO).
                         </p>
                       )}
                       {paymentConfig?.oauth_connected_at && !paymentConfig.oauth_requires_reconnect && (
@@ -711,11 +711,11 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
                     
                     <ol className="space-y-4">
                       {[
-                        "En Developers → Cuentas de prueba: creá o usá un usuario tipo Vendedor (Seller) de tu integración.",
-                        "Activá «Modo prueba (sandbox)» y hacé clic en Conectar. En MP iniciá sesión con ese vendedor test (User ID + contraseña del panel, no tu cuenta real).",
+                        "En Developers → Cuentas de prueba: crea o usa un usuario tipo Vendedor (Seller) de tu integración.",
+                        "Activa «Modo prueba (sandbox)» y haz clic en Conectar. En MP inicia sesión con ese vendedor test (User ID + contraseña del panel, no tu cuenta real).",
                         "Gustati.app (plataforma) debe tener credenciales TEST en Supabase (public key TEST-…).",
                         "En la app de invitados: Individual Share → Mercado Pago → tarjeta de prueba (APRO).",
-                        "Para producción después: desactivá modo prueba y reconectá con la cuenta real del restaurante."
+                        "Para producción después: desactiva modo prueba y reconecta con la cuenta real del restaurante."
                       ].map((step, i) => (
                         <li key={i} className="flex gap-4 items-start">
                           <span className="w-6 h-6 bg-white rounded-full flex items-center justify-center text-[10px] font-black text-[#009EE3] shadow-sm shrink-0 mt-0.5">{i+1}</span>
@@ -739,7 +739,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
 
                     <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-[11px] text-gray-600 leading-relaxed">
                       <p className="font-bold text-gray-800 mb-1">Configuración de Gustati.app (plataforma)</p>
-                      <p>Webhook, secret y app de integración los gestiona el equipo Gustati.app. No hace falta configurarlos acá.</p>
+                      <p>Webhook, secret y app de integración los gestiona el equipo Gustati.app. No hace falta configurarlos aquí.</p>
                     </div>
 
                     <div className="pt-2">

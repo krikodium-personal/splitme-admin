@@ -98,7 +98,7 @@ const WaitersPage: React.FC = () => {
     if (!CURRENT_RESTAURANT?.id) return;
     const alias = tipPoolAlias.trim();
     if (tipMode === 'pooled' && !alias) {
-      setTipsMessage({ type: 'error', text: 'Ingresá el alias del local para recibir las propinas.' });
+      setTipsMessage({ type: 'error', text: 'Ingresa el alias del local para recibir las propinas.' });
       return;
     }
     setSavingTips(true);
@@ -467,7 +467,7 @@ const WaitersPage: React.FC = () => {
       <div className="bg-white rounded-[2rem] border border-gray-100 shadow-sm p-6 space-y-4">
         <div>
           <h2 className="text-lg font-black text-gray-900 tracking-tight">Cobro de propinas</h2>
-          <p className="text-xs text-gray-500 font-medium mt-0.5">Elegí a qué alias transfiere el comensal cuando deja propina y no es en efectivo.</p>
+          <p className="text-xs text-gray-500 font-medium mt-0.5">Elige a qué alias transfiere el comensal cuando deja propina y no es en efectivo.</p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {([

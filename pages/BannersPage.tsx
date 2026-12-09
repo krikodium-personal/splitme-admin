@@ -224,7 +224,7 @@ const BannersPage: React.FC = () => {
     const { error } = await supabase.from('banners').update({ [field]: value }).eq('id', id);
     if (error) {
       setBanners(prev => prev.map(b => b.id === id ? { ...b, [field]: banner[field] } : b));
-      alert('No se pudo guardar el texto. Probá de nuevo.');
+      alert('No se pudo guardar el texto. Prueba de nuevo.');
     }
   };
 
@@ -385,7 +385,7 @@ const BannersPage: React.FC = () => {
               onChange={e => updateBanner(banner, { display_category_id: e.target.value || null })}
               className={`text-xs rounded-lg border px-2 py-1 outline-none focus:ring-2 focus:ring-indigo-400 max-w-full truncate ${missingCategory ? 'border-amber-300 bg-amber-50 text-amber-700' : 'border-indigo-200 bg-indigo-50 text-indigo-700'}`}
             >
-              <option value="">Elegí una categoría…</option>
+              <option value="">Elige una categoría…</option>
               {categorySelectOptions('al ver "Todos"')}
             </select>
           </div>
@@ -522,7 +522,7 @@ const BannersPage: React.FC = () => {
             className="border-2 border-dashed border-gray-300 rounded-2xl flex flex-col items-center justify-center h-48 cursor-pointer hover:border-indigo-400 hover:bg-indigo-50 transition-colors text-gray-400 hover:text-indigo-500 text-center px-6"
           >
             <Megaphone size={32} className="mb-3" />
-            <p className="font-medium">Creá tu primer banner de categoría</p>
+            <p className="font-medium">Crea tu primer banner de categoría</p>
             <p className="text-sm mt-1">Ej: en “Bebidas con alcohol”, “Vino del mes — Finca La Anita 2x1 en Cabernet Franc” con botón “Agregar al pedido”</p>
           </div>
         )

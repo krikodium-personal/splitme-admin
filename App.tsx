@@ -30,6 +30,7 @@ import { isSupabaseConfigured, supabase } from './supabase';
 import logoClaro from './assets/gustati-wordmark-slogan-claro.svg';
 import logoOscuro from './assets/gustati-wordmark-slogan-oscuro.svg';
 import logoIso from './assets/gustati-isologo-naranja.svg';
+import './skin.css';
 
 interface PaymentToast {
   id: string;
@@ -496,7 +497,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
   };
 
   return (
-    <div className={`flex flex-col h-[100dvh] overflow-hidden bg-gray-50 relative ${oscuro ? 'tema-oscuro' : ''}`}>
+    <div className={`gskin flex flex-col h-[100dvh] overflow-hidden bg-gray-50 relative ${oscuro ? 'tema-oscuro' : ''}`}>
       <div className="fixed top-6 right-6 z-[100] flex flex-col gap-3 pointer-events-none">
         {toasts.map(toast => (
           <div 

@@ -355,10 +355,10 @@ const AiAnalysisPage: React.FC = () => {
     const recs: { type: 'success' | 'warning' | 'info'; title: string; body: string }[] = [];
 
     if (metrics.globalScore != null && metrics.globalScore >= 4.5) {
-      recs.push({ type: 'success', title: 'La experiencia general está fuerte', body: `Score global de ${metrics.globalScore.toFixed(1)}/5. Aprovechá el buen momento para pedir reseñas en Google o redes sociales.` });
+      recs.push({ type: 'success', title: 'La experiencia general está fuerte', body: `Score global de ${metrics.globalScore.toFixed(1)}/5. Aprovecha el buen momento para pedir reseñas en Google o redes sociales.` });
     }
     if (metrics.globalScore != null && metrics.globalScore < 3.5) {
-      recs.push({ type: 'warning', title: 'Experiencia general por debajo del promedio', body: `Score de ${metrics.globalScore.toFixed(1)}/5. Revisá los comentarios negativos para identificar puntos de mejora urgentes.` });
+      recs.push({ type: 'warning', title: 'Experiencia general por debajo del promedio', body: `Score de ${metrics.globalScore.toFixed(1)}/5. Revisa los comentarios negativos para identificar puntos de mejora urgentes.` });
     }
     if (metrics.bestWaiter) {
       recs.push({ type: 'success', title: `${metrics.bestWaiter.nickname || metrics.bestWaiter.full_name} tiene buenas prácticas para replicar`, body: `Rating promedio de ${metrics.bestWaiterAvg?.toFixed(1)}/5 en sala. Sus hábitos son un modelo para el resto del equipo.` });
@@ -367,23 +367,23 @@ const AiAnalysisPage: React.FC = () => {
       recs.push({ type: 'warning', title: `Oportunidad de coaching en sala`, body: `${metrics.worstWaiter.nickname || metrics.worstWaiter.full_name} tiene un rating de ${metrics.worstWaiterAvg.toFixed(1)}/5. Darle feedback específico puede mejorar la nota general del restaurante.` });
     }
     if (metrics.avgGuestsPerOrder >= 2.5) {
-      recs.push({ type: 'info', title: 'La división de cuenta es parte central del uso', body: `Promedio de ${metrics.avgGuestsPerOrder.toFixed(1)} comensales por mesa. Asegurate de que el flujo de split sea rápido y sin fricciones.` });
+      recs.push({ type: 'info', title: 'La división de cuenta es parte central del uso', body: `Promedio de ${metrics.avgGuestsPerOrder.toFixed(1)} comensales por mesa. Asegúrate de que el flujo de split sea rápido y sin fricciones.` });
     }
     if (metrics.bestDish) {
-      recs.push({ type: 'success', title: `Destacá "${metrics.bestDish.name}" en el menú`, body: `Es tu plato mejor calificado (${metrics.bestDish.average_rating?.toFixed(1)}/5 con ${metrics.bestDish.rating_count} votos). Marcarlo como destacado puede impulsar más pedidos.` });
+      recs.push({ type: 'success', title: `Destaca "${metrics.bestDish.name}" en el menú`, body: `Es tu plato mejor calificado (${metrics.bestDish.average_rating?.toFixed(1)}/5 con ${metrics.bestDish.rating_count} votos). Marcarlo como destacado puede impulsar más pedidos.` });
     }
     if (metrics.worstDish && (metrics.worstDish.average_rating ?? 5) < 3.5) {
-      recs.push({ type: 'warning', title: `"${metrics.worstDish.name}" puede afectar la recompra`, body: `Rating de ${metrics.worstDish.average_rating?.toFixed(1)}/5 con ${metrics.worstDish.rating_count} valoraciones. Considerá ajustar la receta o retirarlo del menú.` });
+      recs.push({ type: 'warning', title: `"${metrics.worstDish.name}" puede afectar la recompra`, body: `Rating de ${metrics.worstDish.average_rating?.toFixed(1)}/5 con ${metrics.worstDish.rating_count} valoraciones. Considera ajustar la receta o retirarlo del menú.` });
     }
     if (customerVoice && customerVoice.improvementCount > 0) {
       const focusLabel = customerVoice.focus ? `El tema principal detectado es "${THEME_LABELS[customerVoice.focus]}".` : '';
-      recs.push({ type: 'warning', title: `Hay ${customerVoice.improvementCount} comentario${customerVoice.improvementCount > 1 ? 's' : ''} con señal de mejora`, body: `Revisá la sección Voz del cliente para ver el detalle. ${focusLabel}` });
+      recs.push({ type: 'warning', title: `Hay ${customerVoice.improvementCount} comentario${customerVoice.improvementCount > 1 ? 's' : ''} con señal de mejora`, body: `Revisa la sección Voz del cliente para ver el detalle. ${focusLabel}` });
     }
     if (metrics.topItem) {
-      recs.push({ type: 'info', title: `"${metrics.topItem.name}" es tu producto estrella`, body: `${metrics.topItem.qty} unidades vendidas con un rating de ${metrics.topItem.rating.toFixed(1)}/5. Asegurate de que esté siempre disponible y visible en el menú.` });
+      recs.push({ type: 'info', title: `"${metrics.topItem.name}" es tu producto estrella`, body: `${metrics.topItem.qty} unidades vendidas con un rating de ${metrics.topItem.rating.toFixed(1)}/5. Asegúrate de que esté siempre disponible y visible en el menú.` });
     }
     if (recs.length === 0) {
-      recs.push({ type: 'success', title: 'Todo en orden', body: 'No se detectaron alertas críticas. Seguí monitoreando las métricas regularmente.' });
+      recs.push({ type: 'success', title: 'Todo en orden', body: 'No se detectaron alertas críticas. Sigue monitoreando las métricas regularmente.' });
     }
     return recs;
   }, [metrics, customerVoice]);

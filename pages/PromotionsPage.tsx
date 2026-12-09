@@ -73,7 +73,7 @@ interface FormState {
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 const TYPE_OPTIONS: { id: PromoType; label: string; hint: string }[] = [
-  { id: 'nxm', label: 'Llevá N, pagá M', hint: '2x1, 3x2… Cuenta las unidades de toda la mesa y reparte el descuento entre ellas.' },
+  { id: 'nxm', label: 'Lleva N, paga M', hint: '2x1, 3x2… Cuenta las unidades de toda la mesa y reparte el descuento entre ellas.' },
   { id: 'second_unit', label: '2da unidad al X% off', hint: 'Cada 2 unidades (de toda la mesa), una sale con descuento.' },
   { id: 'percent', label: 'X% de descuento', hint: 'Descuento porcentual en cada unidad.' },
   { id: 'amount_off', label: '$X menos por unidad', hint: 'Resta un monto fijo a cada unidad.' },
@@ -225,27 +225,27 @@ const formFromPromotion = (p: Promotion): FormState => ({
 });
 
 const validateForm = (f: FormState): string | null => {
-  if (!f.name.trim()) return 'Poné un nombre a la promoción.';
+  if (!f.name.trim()) return 'Pon un nombre a la promoción.';
   const n = Number(f.buy_qty), m = Number(f.pay_qty), pct = Number(f.percent);
   if (f.type === 'nxm' && (!Number.isInteger(n) || !Number.isInteger(m) || n < 2 || m < 1 || m >= n)) {
-    return 'En "Llevá N, pagá M", N tiene que ser al menos 2 y M entre 1 y N − 1.';
+    return 'En "Lleva N, paga M", N tiene que ser al menos 2 y M entre 1 y N − 1.';
   }
   if ((f.type === 'percent' || f.type === 'second_unit') && (f.percent === '' || !(pct > 0 && pct <= 100))) {
     return 'El porcentaje tiene que ser mayor a 0 y hasta 100.';
   }
   if (f.type === 'amount_off' && (f.amount === '' || !(Number(f.amount) > 0))) return 'El monto a descontar tiene que ser mayor a 0.';
-  if (f.type === 'fixed_price' && (f.fixed_price === '' || !(Number(f.fixed_price) >= 0))) return 'Ingresá un precio promocional válido.';
+  if (f.type === 'fixed_price' && (f.fixed_price === '' || !(Number(f.fixed_price) >= 0))) return 'Ingresa un precio promocional válido.';
   if (f.type === 'bill_tiers') {
-    if (f.tiers.length === 0) return 'Agregá al menos un rango.';
+    if (f.tiers.length === 0) return 'Agrega al menos un rango.';
     if (f.tiers.some(t => !(Number(t.min_amount || 0) >= 0))) return 'Los montos de cada rango tienen que ser 0 o más.';
     if (f.tiers.some(t => t.percent === '' || !(Number(t.percent) > 0 && Number(t.percent) <= 100))) return 'El % de cada rango tiene que ser mayor a 0 y hasta 100.';
     const mins = f.tiers.map(t => Number(t.min_amount || 0));
     if (new Set(mins).size !== mins.length) return 'Hay dos rangos que empiezan en el mismo monto.';
   }
   if (f.start_date && f.end_date && f.end_date < f.start_date) return 'La fecha de fin no puede ser anterior a la de inicio.';
-  if (!!f.start_time !== !!f.end_time) return 'Completá las dos horas (desde y hasta) o dejá ambas vacías.';
+  if (!!f.start_time !== !!f.end_time) return 'Completa las dos horas (desde y hasta) o deja ambas vacías.';
   if (f.start_time && f.start_time === f.end_time) return 'La hora de inicio y de fin no pueden ser iguales.';
-  if (f.type !== 'bill_tiers' && f.menu_item_ids.length === 0) return 'Elegí al menos un producto.';
+  if (f.type !== 'bill_tiers' && f.menu_item_ids.length === 0) return 'Elige al menos un producto.';
   return null;
 };
 
@@ -440,7 +440,7 @@ const PromotionsPage: React.FC = () => {
     }
     if (insertError) {
       patchForm({ id: promoId });
-      setFormError(`La promoción se guardó pero no sus productos: ${insertError.message}. Probá guardar de nuevo.`);
+      setFormError(`La promoción se guardó pero no sus productos: ${insertError.message}. Prueba guardar de nuevo.`);
       fetchAll();
       return;
     }
@@ -556,11 +556,11 @@ const PromotionsPage: React.FC = () => {
               {f.type === 'nxm' && (
                 <div className="flex items-end gap-3">
                   <div className="w-28">
-                    <label className={labelClass}>Llevá (N)</label>
+                    <label className={labelClass}>Lleva (N)</label>
                     <input type="number" min={2} step={1} value={f.buy_qty} onChange={e => patchForm({ buy_qty: e.target.value })} className={inputClass} />
                   </div>
                   <div className="w-28">
-                    <label className={labelClass}>Pagá (M)</label>
+                    <label className={labelClass}>Paga (M)</label>
                     <input type="number" min={1} step={1} value={f.pay_qty} onChange={e => patchForm({ pay_qty: e.target.value })} className={inputClass} />
                   </div>
                   <div className="flex gap-1.5 pb-1">
@@ -838,7 +838,7 @@ const PromotionsPage: React.FC = () => {
           className="border-2 border-dashed border-gray-300 rounded-2xl flex flex-col items-center justify-center h-48 cursor-pointer hover:border-indigo-400 hover:bg-indigo-50 transition-colors text-gray-400 hover:text-indigo-500 text-center px-6"
         >
           <Percent size={32} className="mb-3" />
-          <p className="font-medium">Creá tu primera promoción</p>
+          <p className="font-medium">Crea tu primera promoción</p>
           <p className="text-sm mt-1">Ej: “Happy hour 2x1 en pintas, de lunes a viernes de 18 a 20 h”</p>
         </div>
       ) : (
