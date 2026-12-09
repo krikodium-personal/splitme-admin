@@ -125,6 +125,8 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const paymentMethodAudioRef = useRef<HTMLAudioElement | null>(null);
   const [newBatchesCount, setNewBatchesCount] = useState(0);
+  // Envíos esperando que cocina comience la preparación: el punto de «Pedidos» queda mientras haya alguno
+  const [pendientesCocina, setPendientesCocina] = useState(0);
   const [newBatchesByOrder, setNewBatchesByOrder] = useState<Set<string>>(new Set());
   const notifiedBatchesRef = useRef<Set<string>>(new Set()); // Para evitar notificar el mismo batch dos veces
   
@@ -388,6 +390,26 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
     }
   }, [restaurant?.id]); // Solo ejecutar cuando cambia el ID del restaurante, no el objeto completo
 
+  useEffect(() => {
+    const rid = restaurant?.id;
+    if (!rid) { setPendientesCocina(0); return; }
+    const cargar = async () => {
+      const { count } = await (supabase as any)
+        .from('order_batches')
+        .select('id, orders!inner(restaurant_id, status)', { count: 'exact', head: true })
+        .eq('status', 'ENVIADO')
+        .eq('orders.restaurant_id', rid)
+        .in('orders.status', ['ABIERTO', 'SOLICITADO']);
+      setPendientesCocina(count ?? 0);
+    };
+    cargar();
+    const ch = supabase.channel('sidebar-pendientes-' + rid)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'order_batches' }, () => cargar())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `restaurant_id=eq.${rid}` }, () => cargar())
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [restaurant?.id]);
+
   // Enlaces de administración de un restaurante (los mismos para su admin y para el super admin que lo administra)
   const grupoNav = (titulo: string) => (
     <div className="px-4 pt-5 pb-1 text-xs text-gray-400 truncate">{titulo}</div>
@@ -401,7 +423,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
         to="/orders"
         icon={ShoppingBag}
         label="Pedidos"
-        badgeCount={newBatchesCount > 0 ? newBatchesCount : undefined}
+        badgeCount={newBatchesCount > 0 ? newBatchesCount : pendientesCocina > 0 ? pendientesCocina : undefined}
         onNavigate={() => {
           // Limpiar notificaciones cuando se navega a Pedidos
           if (location.pathname !== '/orders') clearNewBatches();
