@@ -27,6 +27,28 @@ const ITEM_DEFS: Record<ItemType, { label: string; w: number; h: number; fill: s
 const RECT_ROOM: Pt[] = [{ x: 60, y: 60 }, { x: 940, y: 60 }, { x: 940, y: 580 }, { x: 60, y: 580 }];
 const L_ROOM: Pt[] = [{ x: 60, y: 60 }, { x: 560, y: 60 }, { x: 560, y: 300 }, { x: 940, y: 300 }, { x: 940, y: 580 }, { x: 60, y: 580 }];
 
+// Geometría de una mesa con sus sillas (una por cada lugar de capacidad), vista desde arriba
+interface Chair { x: number; y: number; rot: number }
+const mesaGeom = (shape: 'round' | 'rect', n: number) => {
+  const sillas: Chair[] = [];
+  if (shape === 'round') {
+    const r = Math.max(30, 12 + n * 5.5);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 - Math.PI / 2;
+      sillas.push({ x: Math.cos(a) * (r + 13), y: Math.sin(a) * (r + 13), rot: (a * 180) / Math.PI + 90 });
+    }
+    return { w: r * 2, h: r * 2, r, sillas, ext: r + 30 };
+  }
+  // rectangular: sillas a lo largo de los dos lados y, si son muchas, una en cada cabecera
+  const cabeceras = n >= 6 ? 2 : 0;
+  const lados = n - cabeceras, arriba = Math.ceil(lados / 2), abajo = Math.floor(lados / 2);
+  const w = Math.max(90, Math.max(arriba, 1) * 44 + 12), h = 56;
+  const fila = (cnt: number, y: number, rot: number) => { for (let k = 0; k < cnt; k++) sillas.push({ x: -w / 2 + (w / cnt) * (k + 0.5), y, rot }); };
+  fila(arriba, -h / 2 - 13, 180); fila(abajo, h / 2 + 13, 0);
+  if (cabeceras) { sillas.push({ x: -w / 2 - 13, y: 0, rot: 90 }, { x: w / 2 + 13, y: 0, rot: -90 }); }
+  return { w, h, r: 0, sillas, ext: Math.max(w / 2, h / 2) + 30 };
+};
+
 const snap = (v: number) => Math.round(v / GRID) * GRID;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -58,6 +80,36 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<Drag>(null);
+  const [alerts, setAlerts] = useState<Set<string>>(new Set());
+  const [detailTable, setDetailTable] = useState<string | null>(null);
+  const [detail, setDetail] = useState<any[] | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const tablesRef = useRef(tables);
+  tablesRef.current = tables;
+
+  // Aviso en vivo: cuando llega un pedido (o un envío nuevo) la mesa se marca hasta que alguien la toca
+  useEffect(() => {
+    const marcar = (tableId?: string | null) => { if (tableId) setAlerts(prev => new Set(prev).add(tableId)); };
+    const ch = supabase.channel('plan-pedidos-' + restaurantId)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders', filter: `restaurant_id=eq.${restaurantId}` }, (pl: any) => marcar(pl.new?.table_id))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'order_batches' }, async (pl: any) => {
+        if (pl.new?.status === 'CREADO') return;
+        const { data } = await (supabase as any).from('orders').select('table_id').eq('id', pl.new.order_id).eq('restaurant_id', restaurantId).maybeSingle();
+        marcar(data?.table_id);
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [restaurantId]);
+
+  const openDetail = async (tableId: string) => {
+    setAlerts(prev => { const n = new Set(prev); n.delete(tableId); return n; });
+    setDetailTable(tableId); setDetail(null); setDetailLoading(true);
+    const { data } = await supabase.from('orders')
+      .select('id, status, total_amount, order_batches(id, batch_number, status, created_at, order_items(id, quantity, unit_price, price, notes, guest_name, menu_items(name)))')
+      .eq('restaurant_id', restaurantId).eq('table_id', tableId).in('status', ['ABIERTO', 'SOLICITADO']);
+    setDetail((data as any[]) ?? []);
+    setDetailLoading(false);
+  };
 
   useEffect(() => {
     let alive = true;
@@ -152,6 +204,9 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
     if (!pl) return null;
     const occ = t.status === 'Ocupada';
     const isSel = selTable === t.id;
+    const g = mesaGeom(pl.shape, Math.max(1, Math.min(t.capacity || 1, 14)));
+    // Más adelante: comensales reales sentados (sillas en rojo); por ahora todas libres
+    const ocupadas = 0;
     const common = {
       fill: occ ? '#c2561a' : '#ffffff',
       stroke: isSel ? '#3b2820' : occ ? '#c2561a' : '#dc6e2d',
@@ -159,10 +214,25 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
     };
     return (
       <g key={t.id} transform={`translate(${pl.x} ${pl.y})`} style={{ cursor: editing ? 'grab' : 'pointer' }}
-        onPointerDown={e => { setSelTable(t.id); setSelItem(null); startDrag(e, { kind: 'table', id: t.id, dx: toSvg(e).x - pl.x, dy: toSvg(e).y - pl.y }); }}>
-        {pl.shape === 'round' ? <circle r={30} {...common} /> : <rect x={-45} y={-28} width={90} height={56} rx={10} {...common} />}
+        onPointerDown={e => { setSelTable(t.id); setSelItem(null); startDrag(e, { kind: 'table', id: t.id, dx: toSvg(e).x - pl.x, dy: toSvg(e).y - pl.y }); }}
+        onClick={() => { if (!editing && (occ || alerts.has(t.id))) openDetail(t.id); }}>
+        {alerts.has(t.id) && !editing && (
+          <>
+            <circle r={g.ext} fill="none" stroke="#dc6e2d" strokeWidth={4}>
+              <animate attributeName="r" values={`${g.ext};${g.ext + 26};${g.ext}`} dur="1.4s" repeatCount="indefinite" />
+              <animate attributeName="opacity" values="0.9;0;0.9" dur="1.4s" repeatCount="indefinite" />
+            </circle>
+            <g transform={`translate(${g.ext - 4} ${-g.ext + 4})`}><circle r={13} fill="#dc6e2d" stroke="#fff" strokeWidth={2} /><text textAnchor="middle" dy="0.35em" fontSize={13} fontWeight={700} fill="#fff">!</text></g>
+          </>
+        )}
+        {g.sillas.map((c, k) => (
+          <g key={k} transform={`translate(${c.x} ${c.y}) rotate(${c.rot})`}>
+            <rect x={-10} y={-7} width={20} height={15} rx={5} fill={k < ocupadas ? '#d64545' : '#c9c1b8'} stroke={k < ocupadas ? '#a52f2f' : '#a79e95'} strokeWidth={1.5} />
+            <rect x={-10} y={-9} width={20} height={5} rx={2.5} fill={k < ocupadas ? '#a52f2f' : '#a79e95'} />
+          </g>
+        ))}
+        {pl.shape === 'round' ? <circle r={g.r} {...common} /> : <rect x={-g.w / 2} y={-g.h / 2} width={g.w} height={g.h} rx={12} {...common} />}
         <text textAnchor="middle" dy="0.35em" fontSize={20} fontWeight={700} fill={occ ? '#fff' : '#3b2820'} style={{ pointerEvents: 'none' }}>{t.table_number}</text>
-        <text textAnchor="middle" y={pl.shape === 'round' ? 46 : 44} fontSize={12} fill="#7a6a5f" style={{ pointerEvents: 'none' }}>{t.capacity}p</text>
       </g>
     );
   };
@@ -281,7 +351,15 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
         </svg>
       </div>
 
-      {!editing && selTableObj && layout.tables[selTableObj.id] && (
+      {!editing && alerts.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {[...alerts].map(id => { const t = tables.find(x => x.id === id); return t ? (
+            <button key={id} onClick={() => openDetail(id)} className="animate-pulse px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium">Mesa {t.table_number} recibió un pedido</button>
+          ) : null; })}
+        </div>
+      )}
+
+      {!editing && selTableObj && layout.tables[selTableObj.id] && selTableObj.status !== 'Ocupada' && (
         <div className="bg-white border border-gray-100 rounded-2xl p-4 flex flex-wrap items-center gap-6">
           <div className="text-2xl font-medium text-gray-900">Mesa {selTableObj.table_number}</div>
           <div className="text-sm text-gray-500">Capacidad <span className="text-gray-900 font-medium">{selTableObj.capacity} personas</span></div>
@@ -293,6 +371,54 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
       {!editing && unplaced.length > 0 && (
         <p className="text-sm text-gray-500">{unplaced.length} {unplaced.length === 1 ? 'mesa aún no está' : 'mesas aún no están'} en el plano: {unplaced.map(t => t.table_number).join(', ')}. Usa «Editar plano» para ubicarlas.</p>
       )}
+
+      {detailTable && (() => {
+        const t = tables.find(x => x.id === detailTable);
+        const money = (n: any) => '$' + Number(n || 0).toLocaleString('es-CL');
+        return (
+          <div className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-md flex items-center justify-center p-4" onClick={() => setDetailTable(null)}>
+            <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
+              <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+                <div>
+                  <h3 className="text-xl font-medium text-gray-900">Mesa {t?.table_number}</h3>
+                  <p className="text-sm text-gray-500">{waiterName(t?.waiter_id ?? null) ? 'Mesero ' + waiterName(t?.waiter_id ?? null) : 'Sin mesero asignado'} · {t?.capacity} personas</p>
+                </div>
+                <button className={btn} onClick={() => setDetailTable(null)}><X size={14} /></button>
+              </div>
+              <div className="p-6 overflow-y-auto space-y-4">
+                {detailLoading && <div className="h-24 bg-gray-50 rounded-2xl animate-pulse" />}
+                {!detailLoading && detail && detail.length === 0 && <p className="text-sm text-gray-500">Esta mesa no tiene un pedido abierto.</p>}
+                {detail?.map(o => (
+                  <div key={o.id} className="space-y-3">
+                    {[...(o.order_batches || [])].filter((b: any) => b.status !== 'CREADO').sort((a: any, b: any) => a.batch_number - b.batch_number).map((b: any, bi: number) => (
+                      <div key={b.id} className="border border-gray-100 rounded-2xl overflow-hidden">
+                        <div className="flex items-center justify-between px-4 py-2 bg-gray-50 text-sm">
+                          <span className="font-medium text-gray-900">Envío #{bi + 1} · {new Date(b.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                          <span className="text-gray-500">{b.status === 'SERVIDO' ? 'Entregado' : b.status}</span>
+                        </div>
+                        <ul className="divide-y divide-gray-100">
+                          {(b.order_items || []).map((it: any) => (
+                            <li key={it.id} className="px-4 py-2 flex items-start justify-between gap-4 text-sm">
+                              <div>
+                                <span className="text-gray-900">{it.quantity}× {it.menu_items?.name ?? 'Producto'}</span>
+                                {it.guest_name && <span className="text-gray-400"> · {it.guest_name}</span>}
+                                {it.notes && <div className="text-xs text-gray-500">{it.notes}</div>}
+                              </div>
+                              <span className="text-gray-700">{money((it.unit_price ?? it.price) * it.quantity)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                    <div className="flex justify-between text-base font-medium text-gray-900 px-1"><span>Total de la cuenta</span><span>{money(o.total_amount)}</span></div>
+                  </div>
+                ))}
+              </div>
+              <div className="px-6 py-3 border-t border-gray-100 text-xs text-gray-400">Para cambiar estados o cobrar, abre Pedidos.</div>
+            </div>
+          </div>
+        );
+      })()}
 
       {confirmDel && (
         <div className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-md flex items-center justify-center p-4" onClick={() => setConfirmDel(null)}>
