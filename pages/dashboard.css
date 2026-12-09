@@ -32,14 +32,14 @@
   gap: 32px;
 }
 .tema-oscuro .gdash {
-  --gd-bg: #150e0a;
-  --gd-surface: #211611;
-  --gd-border: #2e211a;
-  --gd-line: #3b2820;
-  --gd-text: #efe6db;
-  --gd-muted: #b3a392;
+  --gd-bg: #0e0c0a;
+  --gd-surface: #171412;
+  --gd-border: #221e1b;
+  --gd-line: #2d2825;
+  --gd-text: #ece6dd;
+  --gd-muted: #a79e95;
   --gd-accent-soft: rgba(220, 110, 45, 0.2);
-  --gd-gold-soft: rgba(232, 176, 75, 0.14);
+  --gd-gold-soft: rgba(232, 176, 75, 0.09);
   --gd-shadow: rgba(0, 0, 0, 0.4) 0px 2px 8px 0px;
 }
 
