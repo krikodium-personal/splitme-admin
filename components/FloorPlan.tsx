@@ -96,7 +96,13 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
     const p = toSvg(e);
     setLayout(prev => {
       if (d.kind === 'item') return { ...prev, items: prev.items.map(i => i.id === d.id ? { ...i, x: clamp(snap(p.x - d.dx), 0, W), y: clamp(snap(p.y - d.dy), 0, H) } : i) };
-      if (d.kind === 'resize') return { ...prev, items: prev.items.map(i => i.id === d.id ? { ...i, w: clamp(snap(Math.abs(p.x - i.x) * 2), 10, 600), h: clamp(snap(Math.abs(p.y - i.y) * 2), 6, 600) } : i) };
+      if (d.kind === 'resize') return { ...prev, items: prev.items.map(i => {
+        if (i.id !== d.id) return i;
+        // Se mide en el eje del propio elemento (deshaciendo su giro) para que deformar no cambie su orientación
+        const r = (-i.rot * Math.PI) / 180, dx = p.x - i.x, dy = p.y - i.y;
+        const lx = dx * Math.cos(r) - dy * Math.sin(r), ly = dx * Math.sin(r) + dy * Math.cos(r);
+        return { ...i, w: clamp(snap(Math.abs(lx) * 2), 10, 600), h: clamp(snap(Math.abs(ly) * 2), 6, 600) };
+      }) };
       if (d.kind === 'table') return { ...prev, tables: { ...prev.tables, [d.id]: { ...prev.tables[d.id], x: clamp(snap(p.x - d.dx), 20, W - 20), y: clamp(snap(p.y - d.dy), 20, H - 20) } } };
       if (d.kind === 'vertex') return { ...prev, room: prev.room.map((v, i) => i === d.i ? { x: clamp(snap(p.x), 0, W), y: clamp(snap(p.y), 0, H) } : v) };
       return prev;
