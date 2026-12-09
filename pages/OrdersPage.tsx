@@ -900,6 +900,7 @@ const OrdersPage: React.FC = () => {
   const showClosedOrders = searchParams.get('closed') === 'true';
   const vistaPlano = searchParams.get('vista') === 'plano' && !showClosedOrders;
   const [planOrderId, setPlanOrderId] = useState<string | null>(null);
+  const [planMesaSinEnvios, setPlanMesaSinEnvios] = useState<string | null>(null);
   const [archivedPeriodMode, setArchivedPeriodMode] = useState<ArchivedPeriodMode>('currentMonth');
   const [archivedSelectedMonth, setArchivedSelectedMonth] = useState(now.getMonth());
   const [archivedSelectedYear, setArchivedSelectedYear] = useState(now.getFullYear());
@@ -2461,8 +2462,18 @@ const OrdersPage: React.FC = () => {
           restaurantId={CURRENT_RESTAURANT.id}
           restaurantName={CURRENT_RESTAURANT.name}
           onExit={() => updateURL({ vista: null })}
-          onOpenTable={tableId => { const o = orders.find(x => x.table_id === tableId); if (o) setPlanOrderId(o.id); }}
+          onOpenTable={tableId => { const o = orders.find(x => x.table_id === tableId); if (o) setPlanOrderId(o.id); else setPlanMesaSinEnvios(tableId); }}
         />
+      )}
+      {vistaPlano && planMesaSinEnvios && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md" role="dialog" aria-modal="true" onClick={() => setPlanMesaSinEnvios(null)}>
+          <div className="bg-white rounded-[2.5rem] p-8 max-w-sm w-full space-y-4 text-center" onClick={e => e.stopPropagation()}>
+            <h3 className="text-xl font-medium text-slate-900">Mesa con la cuenta abierta</h3>
+            <p className="text-sm text-slate-500">Todavía no envió ningún pedido a cocina, así que no hay envíos que mostrar. Aparecerán aquí apenas lleguen.</p>
+            <button onClick={() => setPlanMesaSinEnvios(null)} className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium">Entendido</button>
+          </div>
+        </div>,
+        document.querySelector('.gskin') ?? document.body
       )}
       {vistaPlano && planOrderId && (() => {
         const order = orders.find(x => x.id === planOrderId);
