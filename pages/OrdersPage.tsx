@@ -2217,6 +2217,7 @@ const OrdersPage: React.FC = () => {
   return (
     <div className="space-y-10 animate-in fade-in duration-700 pb-20">
       <div className="flex flex-col gap-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
         {/* Título y subtítulo */}
           <h1 className="text-4xl font-black text-slate-900 tracking-tighter flex items-center gap-3">
@@ -2225,6 +2226,15 @@ const OrdersPage: React.FC = () => {
           <p className="text-slate-500 mt-1 font-medium">
             {showClosedOrders ? 'Órdenes archivadas y pagadas' : 'Operaciones activas en salón y cocina'}
           </p>
+        </div>
+          {!showClosedOrders && (
+            <button
+              onClick={() => updateURL({ vista: 'plano' })}
+              className="shrink-0 h-12 flex items-center gap-2 px-5 bg-white rounded-2xl border border-gray-100 shadow-sm font-black text-[10px] uppercase tracking-widest text-gray-600 hover:text-indigo-600"
+            >
+              <MapIcon size={14} /> Ver plano del salón
+            </button>
+          )}
         </div>
         {/* Controles en una sola fila: contador, acción y toggle a la derecha */}
         <div className="flex flex-wrap items-center gap-4">
@@ -2394,16 +2404,8 @@ const OrdersPage: React.FC = () => {
               )}
             </div>
           )}
-          {!showClosedOrders && (
-            <button
-              onClick={() => updateURL({ vista: 'plano' })}
-              className="ml-auto h-12 flex items-center gap-2 px-5 bg-white rounded-2xl border border-gray-100 shadow-sm font-black text-[10px] uppercase tracking-widest text-gray-600 hover:text-indigo-600"
-            >
-              <MapIcon size={14} /> Ver plano del salón
-            </button>
-          )}
           {/* Toggle Switch */}
-          <div className={`${showClosedOrders ? 'ml-auto ' : ''}h-12 flex items-center gap-3 bg-white px-2 rounded-2xl border border-gray-100 shadow-sm`}>
+          <div className="ml-auto h-12 flex items-center gap-3 bg-white px-2 rounded-2xl border border-gray-100 shadow-sm">
             <button
               onClick={() => {
                 setArchivedPeriodMenuOpen(false);
