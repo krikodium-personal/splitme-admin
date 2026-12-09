@@ -2194,7 +2194,7 @@ const OrdersPage: React.FC = () => {
         {/* Controles en una sola fila: contador, acción y toggle a la derecha */}
         <div className="flex flex-wrap items-center gap-4">
           {/* Contador de mesas activas / órdenes archivadas */}
-        <div className={`px-6 py-3 rounded-2xl border border-gray-100 shadow-sm ${
+        <div className={`px-6 h-12 flex items-center rounded-2xl border border-gray-100 shadow-sm ${
           showClosedOrders 
             ? 'bg-emerald-50 border-emerald-100' 
             : 'bg-indigo-50 border-indigo-100'
@@ -2205,7 +2205,7 @@ const OrdersPage: React.FC = () => {
               <div className="h-3 bg-gray-200 rounded animate-pulse w-40"></div>
             </div>
           ) : (
-            <div className="flex items-end gap-3">
+            <div className="flex items-center gap-3">
               <div className={`text-3xl font-black tracking-tighter leading-none ${
                 showClosedOrders ? 'text-emerald-600' : 'text-indigo-600'
               }`}>
@@ -2224,7 +2224,7 @@ const OrdersPage: React.FC = () => {
             <button
               onClick={handleArchiveClosedOrders}
               disabled={archivingOrders}
-              className="px-4 py-2 bg-amber-600 text-white rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-amber-700 transition-all shadow-sm active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed flex items-center gap-2"
+              className="px-4 h-12 bg-amber-600 text-white rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-amber-700 transition-all shadow-sm active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed flex items-center gap-2"
             >
               {archivingOrders ? (
                 <>
@@ -2244,7 +2244,7 @@ const OrdersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setArchivedPeriodMenuOpen(open => !open)}
-                className="w-full md:w-auto bg-white border border-gray-100 shadow-sm rounded-2xl px-5 py-3 flex items-center justify-between gap-4 text-xs font-black uppercase tracking-widest text-gray-600 hover:text-emerald-600 transition-colors"
+                className="w-full md:w-auto bg-white border border-gray-100 shadow-sm rounded-2xl px-5 h-12 flex items-center justify-between gap-4 text-xs font-black uppercase tracking-widest text-gray-600 hover:text-emerald-600 transition-colors"
               >
                 <span className="flex items-center gap-2">
                   <Calendar size={16} className="text-emerald-600" />
@@ -2360,7 +2360,7 @@ const OrdersPage: React.FC = () => {
             </div>
           )}
           {/* Toggle Switch */}
-          <div className="ml-auto flex items-center gap-3 bg-white px-4 py-2 rounded-2xl border border-gray-100 shadow-sm">
+          <div className="ml-auto h-12 flex items-center gap-3 bg-white px-2 rounded-2xl border border-gray-100 shadow-sm">
             <button
               onClick={() => {
                 setArchivedPeriodMenuOpen(false);
