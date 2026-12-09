@@ -4,11 +4,12 @@ import {
   ShoppingBag, Clock, CheckCircle2, Utensils, Hash, 
   MessageSquare, Play, Check, CircleDollarSign, 
   Timer, AlertCircle, Loader2, ChevronDown, ChevronUp, BellRing, X,
-  Maximize2, Minimize2, Archive, CheckCircle, Copy, Trash2, Calendar, Users
+  Maximize2, Minimize2, Archive, CheckCircle, Copy, Trash2, Calendar, Users, Map as MapIcon
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../supabase';
+import { FloorPlanLive } from '../components/FloorPlan';
 import { CURRENT_RESTAURANT } from '../types';
 
 type ArchivedPeriodMode = 'currentMonth' | 'month' | 'year';
@@ -370,11 +371,15 @@ const OrderGroupCard: React.FC<{
   onMarkChargeAsPaid: (chargeId: string) => void,
   markingGuestAsPaid: string | null,
   forceExpanded?: boolean,
+  autoOpen?: boolean,
+  onModalClose?: () => void,
   isClosed?: boolean
-}> = ({ order, onCloseMesa, onUpdateBatchStatus, onRemoveOrderItem, onMarkGuestAsPaid, onMarkChargeAsPaid, markingGuestAsPaid, forceExpanded = false, isClosed: propIsClosed = false }) => {
+}> = ({ order, onCloseMesa, onUpdateBatchStatus, onRemoveOrderItem, onMarkGuestAsPaid, onMarkChargeAsPaid, markingGuestAsPaid, forceExpanded = false, autoOpen = false, onModalClose, isClosed: propIsClosed = false }) => {
   // Inicializamos colapsado por defecto, a menos que se fuerce la expansión
   // El detalle se abre en un modal solo cuando el usuario lo pide (un pedido nuevo no debe interrumpirlo)
-  const [isCollapsed, setIsCollapsed] = useState(true);
+  const [isCollapsed, setIsCollapsed] = useState(!autoOpen);
+  // Abierto desde el plano: al cerrar el modal se avisa para volver al plano
+  useEffect(() => { if (autoOpen && isCollapsed) onModalClose?.(); }, [isCollapsed]);
   const [copiedPaymentId, setCopiedPaymentId] = useState<string | null>(null);
   const [isClosingMesa, setIsClosingMesa] = useState(false);
   // Filtrar lotes: excluir CREADO = "por enviar a cocina" (seleccionados pero NO ordenados aún)
@@ -859,13 +864,13 @@ const OrderGroupCard: React.FC<{
     </div>
   );
 
-  if (isCollapsed) return card;
+  if (isCollapsed) return autoOpen ? null : card;
 
   // Detalle en modal: fondo oscurecido y desenfocado; se cierra con Escape, con el botón o al hacer clic afuera
   const host = document.querySelector('.gskin') ?? document.body;
   return (
     <>
-      <div className="h-[184px]" aria-hidden="true" />
+      {!autoOpen && <div className="h-[184px]" aria-hidden="true" />}
       {createPortal(
         <div
           className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto p-4 md:p-10 bg-black/60 backdrop-blur-md animate-in fade-in duration-200"
@@ -893,6 +898,8 @@ const OrdersPage: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const showClosedOrders = searchParams.get('closed') === 'true';
+  const vistaPlano = searchParams.get('vista') === 'plano' && !showClosedOrders;
+  const [planOrderId, setPlanOrderId] = useState<string | null>(null);
   const [archivedPeriodMode, setArchivedPeriodMode] = useState<ArchivedPeriodMode>('currentMonth');
   const [archivedSelectedMonth, setArchivedSelectedMonth] = useState(now.getMonth());
   const [archivedSelectedYear, setArchivedSelectedYear] = useState(now.getFullYear());
@@ -2386,8 +2393,16 @@ const OrdersPage: React.FC = () => {
               )}
             </div>
           )}
+          {!showClosedOrders && (
+            <button
+              onClick={() => updateURL({ vista: 'plano' })}
+              className="ml-auto h-12 flex items-center gap-2 px-5 bg-white rounded-2xl border border-gray-100 shadow-sm font-black text-[10px] uppercase tracking-widest text-gray-600 hover:text-indigo-600"
+            >
+              <MapIcon size={14} /> Ver plano del salón
+            </button>
+          )}
           {/* Toggle Switch */}
-          <div className="ml-auto h-12 flex items-center gap-3 bg-white px-2 rounded-2xl border border-gray-100 shadow-sm">
+          <div className={`${showClosedOrders ? 'ml-auto ' : ''}h-12 flex items-center gap-3 bg-white px-2 rounded-2xl border border-gray-100 shadow-sm`}>
             <button
               onClick={() => {
                 setArchivedPeriodMenuOpen(false);
@@ -2439,6 +2454,33 @@ const OrdersPage: React.FC = () => {
           </button>
         </div>
         );
+      })()}
+
+      {vistaPlano && CURRENT_RESTAURANT?.id && (
+        <FloorPlanLive
+          restaurantId={CURRENT_RESTAURANT.id}
+          restaurantName={CURRENT_RESTAURANT.name}
+          onExit={() => updateURL({ vista: null })}
+          onOpenTable={tableId => { const o = orders.find(x => x.table_id === tableId); if (o) setPlanOrderId(o.id); }}
+        />
+      )}
+      {vistaPlano && planOrderId && (() => {
+        const order = orders.find(x => x.id === planOrderId);
+        return order ? (
+          <OrderGroupCard
+            key={order.id}
+            order={order}
+            autoOpen
+            onModalClose={() => setPlanOrderId(null)}
+            onCloseMesa={handleCloseMesa}
+            onUpdateBatchStatus={handleUpdateBatchStatus}
+            onRemoveOrderItem={handleRemoveOrderItem}
+            onMarkGuestAsPaid={handleMarkGuestAsPaid}
+            onMarkChargeAsPaid={handleMarkChargeAsPaid}
+            markingGuestAsPaid={markingGuestAsPaid}
+            isClosed={order.status === 'Pagado'}
+          />
+        ) : null;
       })()}
 
       {toggleLoading ? (

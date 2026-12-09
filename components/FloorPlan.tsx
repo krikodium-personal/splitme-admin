@@ -59,6 +59,8 @@ interface Props {
   waiterName: (id: string | null) => string | null;
   restaurantName?: string;
   onExit: () => void;
+  // Si se pasa, al tocar una mesa con cuenta se delega el detalle (p. ej. al modal completo de Pedidos)
+  onOpenTable?: (tableId: string) => void;
 }
 
 type Drag =
@@ -68,7 +70,7 @@ type Drag =
   | { kind: 'vertex'; i: number }
   | null;
 
-const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaurantName, onExit }) => {
+const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaurantName, onExit, onOpenTable }) => {
   const [layout, setLayout] = useState<Layout>({ room: RECT_ROOM, items: [], tables: {} });
   const [saved, setSaved] = useState<Layout | null>(null);
   const [loading, setLoading] = useState(true);
@@ -233,7 +235,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
     return (
       <g key={t.id} transform={`translate(${pl.x} ${pl.y})`} style={{ cursor: editing ? 'grab' : 'pointer' }}
         onPointerDown={e => { setSelTable(t.id); setSelItem(null); startDrag(e, { kind: 'table', id: t.id, dx: toSvg(e).x - pl.x, dy: toSvg(e).y - pl.y }); }}
-        onClick={() => { if (!editing && (occ || alerts.has(t.id))) openDetail(t.id); }}>
+        onClick={() => { if (editing || !(occ || alerts.has(t.id))) return; if (onOpenTable) { setAlerts(prev => { const n = new Set(prev); n.delete(t.id); return n; }); onOpenTable(t.id); } else openDetail(t.id); }}>
         {alerts.has(t.id) && !editing && (
           <>
             <circle r={g.ext} fill="none" stroke="#dc6e2d" strokeWidth={4}>
@@ -372,7 +374,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
       {!editing && alerts.size > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           {[...alerts].map(id => { const t = tables.find(x => x.id === id); return t ? (
-            <button key={id} onClick={() => openDetail(id)} className="animate-pulse px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium">Mesa {t.table_number} recibió un pedido</button>
+            <button key={id} onClick={() => { if (onOpenTable) { setAlerts(prev => { const n = new Set(prev); n.delete(id); return n; }); onOpenTable(id); } else openDetail(id); }} className="animate-pulse px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium">Mesa {t.table_number} recibió un pedido</button>
           ) : null; })}
         </div>
       )}
@@ -455,3 +457,32 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
 };
 
 export default FloorPlan;
+
+// Versión autónoma: carga las mesas y su estado en vivo (para usarla desde Pedidos)
+export const FloorPlanLive: React.FC<{ restaurantId: string; restaurantName?: string; onExit: () => void; onOpenTable: (tableId: string) => void }> = ({ restaurantId, restaurantName, onExit, onOpenTable }) => {
+  const [tables, setTables] = useState<Table[]>([]);
+  const [waiters, setWaiters] = useState<{ id: string; nickname: string }[]>([]);
+  const [ready, setReady] = useState(false);
+  const cargar = async () => {
+    const db = supabase as any;
+    const [{ data: ts }, { data: ords }, { data: ws }] = await Promise.all([
+      db.from('tables').select('*').eq('restaurant_id', restaurantId),
+      db.from('orders').select('table_id').eq('restaurant_id', restaurantId).in('status', ['ABIERTO', 'SOLICITADO']),
+      db.from('waiters').select('id, nickname').eq('restaurant_id', restaurantId),
+    ]);
+    const ocupadas = new Set((ords || []).map((o: any) => o.table_id));
+    setTables((ts || []).map((t: any) => ({ ...t, status: ocupadas.has(t.id) ? 'Ocupada' : 'Libre' })));
+    setWaiters(ws || []);
+    setReady(true);
+  };
+  useEffect(() => {
+    cargar();
+    const ch = supabase.channel('plan-live-' + restaurantId)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `restaurant_id=eq.${restaurantId}` }, () => cargar())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tables', filter: `restaurant_id=eq.${restaurantId}` }, () => cargar())
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [restaurantId]);
+  if (!ready) return <div className="h-96 bg-white rounded-3xl animate-pulse border border-gray-100" />;
+  return <FloorPlan restaurantId={restaurantId} restaurantName={restaurantName} tables={tables} waiterName={id => waiters.find(w => w.id === id)?.nickname ?? null} onExit={onExit} onOpenTable={onOpenTable} />;
+};
