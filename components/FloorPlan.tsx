@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pencil, Check, X, RotateCw, Trash2, Loader2, Square, Circle, Plus, Minus } from 'lucide-react';
+import { Pencil, Check, X, RotateCw, Trash2, Loader2, Square, Circle, Plus, Minus, RectangleHorizontal } from 'lucide-react';
 import { supabase } from '../supabase';
 import { Table } from '../types';
 
@@ -11,7 +11,8 @@ const GRID = 10;
 type Pt = { x: number; y: number };
 type ItemType = 'entrada' | 'cocina' | 'barra' | 'columna' | 'escalera' | 'bano' | 'pared';
 interface Item { id: string; type: ItemType; x: number; y: number; w: number; h: number; rot: number }
-interface Placed { x: number; y: number; shape: 'round' | 'rect' }
+type Forma = 'round' | 'rect' | 'square';
+interface Placed { x: number; y: number; shape: Forma }
 interface Layout { room: Pt[]; items: Item[]; tables: Record<string, Placed> }
 
 const ITEM_DEFS: Record<ItemType, { label: string; w: number; h: number; fill: string; stroke: string }> = {
@@ -29,8 +30,20 @@ const L_ROOM: Pt[] = [{ x: 60, y: 60 }, { x: 560, y: 60 }, { x: 560, y: 300 }, {
 
 // Geometría de una mesa con sus sillas (una por cada lugar de capacidad), vista desde arriba
 interface Chair { x: number; y: number; rot: number }
-const mesaGeom = (shape: 'round' | 'rect', n: number) => {
+const mesaGeom = (shape: Forma, n: number) => {
   const sillas: Chair[] = [];
+  if (shape === 'square') {
+    // cuadrada: sillas repartidas por los cuatro lados (arriba, abajo, izquierda, derecha)
+    const cnt = [0, 0, 0, 0];
+    for (let k = 0; k < n; k++) cnt[k % 4]++;
+    const lado = Math.max(64, Math.max(...cnt) * 40 + 16), h = lado / 2;
+    const fila = (c: number, f: (t: number) => Chair) => { for (let k = 0; k < c; k++) sillas.push(f(-h + (lado / c) * (k + 0.5))); };
+    fila(cnt[0], t => ({ x: t, y: -h - 13, rot: 180 }));
+    fila(cnt[1], t => ({ x: t, y: h + 13, rot: 0 }));
+    fila(cnt[2], t => ({ x: -h - 13, y: t, rot: 90 }));
+    fila(cnt[3], t => ({ x: h + 13, y: t, rot: -90 }));
+    return { w: lado, h: lado, r: 0, sillas, ext: h + 30 };
+  }
   if (shape === 'round') {
     const r = Math.max(30, 12 + n * 5.5);
     for (let k = 0; k < n; k++) {
@@ -331,7 +344,8 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
               </>}
               {selTable && layout.tables[selTable] && <>
                 <button className={btn + ' flex items-center gap-1'} onClick={() => setLayout(p => ({ ...p, tables: { ...p.tables, [selTable]: { ...p.tables[selTable], shape: 'round' } } }))}><Circle size={14} /> Redonda</button>
-                <button className={btn + ' flex items-center gap-1'} onClick={() => setLayout(p => ({ ...p, tables: { ...p.tables, [selTable]: { ...p.tables[selTable], shape: 'rect' } } }))}><Square size={14} /> Rectangular</button>
+                <button className={btn + ' flex items-center gap-1'} onClick={() => setLayout(p => ({ ...p, tables: { ...p.tables, [selTable]: { ...p.tables[selTable], shape: 'square' } } }))}><Square size={14} /> Cuadrada</button>
+                <button className={btn + ' flex items-center gap-1'} onClick={() => setLayout(p => ({ ...p, tables: { ...p.tables, [selTable]: { ...p.tables[selTable], shape: 'rect' } } }))}><RectangleHorizontal size={14} /> Rectangular</button>
                 <button className={btn + ' flex items-center gap-1'} onClick={() => removeTableFromPlan(selTable)}><Minus size={14} /> Quitar del plano</button>
               </>}
             </div>
