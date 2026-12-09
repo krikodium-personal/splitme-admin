@@ -27,6 +27,8 @@ import PromotionsPage from './pages/PromotionsPage';
 import AiAnalysisPage from './pages/AiAnalysisPage';
 import { Restaurant, Profile, setGlobalRestaurant, CURRENT_RESTAURANT } from './types';
 import { isSupabaseConfigured, supabase } from './supabase';
+import logoClaro from './assets/gustati-horizontal-slogan-claro.svg';
+import logoOscuro from './assets/gustati-horizontal-slogan-oscuro.svg';
 
 interface PaymentToast {
   id: string;
@@ -593,7 +595,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
         </aside>}
 
         <main className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden">
-          <header className="shrink-0 bg-white border-b border-gray-100 px-4 md:px-8 py-4 z-40 flex items-center justify-between">
+          <header className="relative shrink-0 bg-white border-b border-gray-100 px-4 md:px-8 py-4 z-40 flex items-center justify-between">
             <div className="flex items-center gap-3 md:gap-2">
               <button
                 onClick={() => setIsMobileMenuOpen(true)}
@@ -606,6 +608,11 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
               {!restaurant && chainInfo && <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{chainInfo.name}</span>}
               {!restaurant && !chainInfo && profile?.role === 'super_admin' && <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-gray-200">Panel Central</span>}
             </div>
+            <img
+              src={oscuro ? logoOscuro : logoClaro}
+              alt="Gustati.app — Pide, comparte y disfruta"
+              className="hidden lg:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-12 w-auto pointer-events-none select-none"
+            />
             <div className="flex items-center gap-3">
               <button
                 onClick={alternarTema}
