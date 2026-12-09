@@ -9,7 +9,8 @@
   --gd-text: #3b2820;
   --gd-muted: #7a6a5f;
   --gd-accent: #dc6e2d;
-  --gd-on-accent: #2a1913;
+  --gd-accent-strong: #c2561a;
+  --gd-on-accent: #ffffff;
   --gd-accent-soft: #fbe9dc;
   --gd-gold: #e8b04b;
   --gd-gold-soft: #fbf0d9;
@@ -109,11 +110,11 @@
   border: 1px solid var(--gd-line); color: var(--gd-muted); font-variant-numeric: tabular-nums;
   transition: background-color var(--gd-base) var(--gd-ease);
 }
-.gd-table[data-busy="true"] { background: var(--gd-accent); border-color: var(--gd-accent); color: var(--gd-on-accent); font-weight: 500; }
+.gd-table[data-busy="true"] { background: var(--gd-accent-strong); border-color: var(--gd-accent-strong); color: var(--gd-on-accent); font-weight: 500; }
 .gd-legend { display: flex; gap: 24px; color: var(--gd-muted); }
 .gd-legend span { display: inline-flex; align-items: center; gap: 8px; }
 .gd-swatch { width: 16px; height: 16px; border-radius: var(--gd-r-sm); border: 1px solid var(--gd-line); }
-.gd-swatch[data-busy="true"] { background: var(--gd-accent); border-color: var(--gd-accent); }
+.gd-swatch[data-busy="true"] { background: var(--gd-accent-strong); border-color: var(--gd-accent-strong); }
 
 /* Popularidad */
 .gd-rank { display: flex; flex-direction: column; gap: 16px; }
@@ -151,9 +152,10 @@
 .gd-input:hover { border-color: var(--gd-muted); }
 .gd-input:focus { border-color: var(--gd-accent); }
 .gd-search .gd-input { padding-left: 40px; width: 280px; }
-.gd-btn-primary { background: var(--gd-accent); color: var(--gd-on-accent); border-color: var(--gd-accent); }
+.gd-btn-primary { background: var(--gd-accent-strong); color: var(--gd-on-accent); border-color: var(--gd-accent-strong); }
 .gd-btn-primary svg { color: inherit; }
-.gd-btn-primary:hover { border-color: var(--gd-accent); filter: brightness(1.07); }
+.gd-btn-primary:hover { border-color: var(--gd-accent-strong); filter: brightness(1.08); }
+.gd-btn-primary svg { color: #ffffff; }
 .gd-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .gd-btn-icon { padding: 8px; min-width: 44px; justify-content: center; }
 
