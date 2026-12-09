@@ -1,0 +1,136 @@
+/* Dashboard del panel. Tokens de Asana (design system) + naranja Gustati como único acento.
+   Tipografía: TWK Lausanne es de pago y no está instalada; cae a Helvetica Neue. */
+.gdash {
+  --gd-bg: #ffffff;
+  --gd-surface: #ffffff;
+  --gd-border: #f3f3f3;
+  --gd-line: #e4e6e8;
+  --gd-text: #0d0d0d;
+  --gd-muted: #646f79;
+  --gd-primary: #0d0d0d;
+  --gd-on-primary: #ffffff;
+  --gd-accent: #dc6e2d;
+  --gd-on-accent: #0d0d0d;
+  --gd-shadow: rgba(0, 0, 0, 0.15) 0px 2px 8px 0px;
+  --gd-r-sm: 4px;
+  --gd-r-md: 8px;
+  --gd-r-lg: 20px;
+  --gd-fast: 100ms;
+  --gd-base: 200ms;
+  --gd-slow: 300ms;
+  --gd-ease: ease-in-out;
+  font-family: "TWK Lausanne", "Helvetica Neue", Helvetica, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--gd-text);
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+.tema-oscuro .gdash {
+  --gd-bg: #0f161e;
+  --gd-surface: #131c27;
+  --gd-border: #1c2634;
+  --gd-line: #263243;
+  --gd-text: #e6ebf1;
+  --gd-muted: #9aa7b5;
+  --gd-primary: #e6ebf1;
+  --gd-on-primary: #0d0d0d;
+  --gd-shadow: rgba(0, 0, 0, 0.4) 0px 2px 8px 0px;
+}
+
+.gdash h1, .gdash h2, .gdash p, .gdash dl, .gdash dd, .gdash ol { margin: 0; padding: 0; }
+.gdash ol { list-style: none; }
+.gdash :focus-visible { outline: 2px solid var(--gd-text); outline-offset: 2px; }
+
+.gd-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px; }
+.gd-title { font-size: 30px; font-weight: 400; line-height: 1.2; letter-spacing: -0.02em; }
+.gd-muted { color: var(--gd-muted); }
+
+/* Selector de período */
+.gd-period { position: relative; }
+.gd-btn {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px;
+  font: inherit; font-weight: 500; color: var(--gd-text); background: var(--gd-surface);
+  border: 1px solid var(--gd-line); border-radius: var(--gd-r-md); cursor: pointer;
+  transition: background-color var(--gd-base) var(--gd-ease), border-color var(--gd-base) var(--gd-ease), transform var(--gd-fast) var(--gd-ease);
+}
+.gd-btn:hover { border-color: var(--gd-muted); }
+.gd-btn:active { transform: scale(0.98); }
+.gd-btn svg { color: var(--gd-muted); }
+.gd-btn .gd-chev { transition: transform var(--gd-base) var(--gd-ease); }
+.gd-btn[aria-expanded="true"] .gd-chev { transform: rotate(180deg); }
+.gd-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: min(360px, calc(100vw - 32px));
+  display: flex; flex-direction: column; gap: 12px; padding: 16px;
+  background: var(--gd-surface); border: 1px solid var(--gd-border); border-radius: var(--gd-r-lg); box-shadow: var(--gd-shadow);
+}
+.gd-opt {
+  width: 100%; min-height: 44px; padding: 8px 12px; text-align: left; font: inherit; color: var(--gd-text);
+  background: transparent; border: 0; border-radius: var(--gd-r-md); cursor: pointer;
+  transition: background-color var(--gd-base) var(--gd-ease);
+}
+.gd-opt:hover:not(:disabled) { background: var(--gd-border); }
+.gd-opt[aria-pressed="true"] { background: var(--gd-primary); color: var(--gd-on-primary); font-weight: 500; }
+.gd-opt:disabled { color: var(--gd-muted); opacity: 0.5; cursor: not-allowed; }
+.gd-sub { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--gd-border); }
+.gd-opts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+
+/* Rejilla asimétrica */
+.gd-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; }
+.gd-card {
+  grid-column: span 12; display: flex; flex-direction: column; gap: 24px; padding: 32px;
+  background: var(--gd-surface); border: 1px solid var(--gd-border); border-radius: var(--gd-r-lg); box-shadow: var(--gd-shadow);
+}
+@media (min-width: 1024px) {
+  .gd-s7 { grid-column: span 7; }
+  .gd-s5 { grid-column: span 5; }
+}
+@media (max-width: 640px) { .gd-card { padding: 24px; } }
+.gd-card h2 { font-size: 16px; font-weight: 500; line-height: 1.5; }
+.gd-display { font-size: 30px; font-weight: 400; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.gd-note { color: var(--gd-muted); }
+
+/* Pedidos y platos */
+.gd-pair { display: flex; flex-direction: column; margin: 0; }
+.gd-pair > div { display: flex; flex-direction: column; gap: 4px; padding: 16px 0; }
+.gd-pair > div + div { border-top: 1px solid var(--gd-border); }
+.gd-pair > div:first-child { padding-top: 0; }
+.gd-pair dt { color: var(--gd-muted); }
+
+/* Mesas */
+.gd-tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 8px; }
+.gd-table {
+  display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: var(--gd-r-md);
+  border: 1px solid var(--gd-line); color: var(--gd-muted); font-variant-numeric: tabular-nums;
+  transition: background-color var(--gd-base) var(--gd-ease);
+}
+.gd-table[data-busy="true"] { background: var(--gd-accent); border-color: var(--gd-accent); color: var(--gd-on-accent); font-weight: 500; }
+.gd-legend { display: flex; gap: 24px; color: var(--gd-muted); }
+.gd-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.gd-swatch { width: 16px; height: 16px; border-radius: var(--gd-r-sm); border: 1px solid var(--gd-line); }
+.gd-swatch[data-busy="true"] { background: var(--gd-accent); border-color: var(--gd-accent); }
+
+/* Popularidad */
+.gd-rank { display: flex; flex-direction: column; gap: 16px; }
+.gd-rank li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; column-gap: 16px; row-gap: 8px; }
+.gd-rank-n { color: var(--gd-muted); font-variant-numeric: tabular-nums; }
+.gd-rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-rank-qty { color: var(--gd-muted); font-variant-numeric: tabular-nums; text-align: right; }
+.gd-bar { grid-column: 2 / 3; height: 8px; border-radius: var(--gd-r-sm); background: var(--gd-accent); transform-origin: left center; }
+@media (prefers-reduced-motion: no-preference) {
+  .gd-bar { animation: gd-grow var(--gd-slow) var(--gd-ease) both; }
+  @keyframes gd-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+}
+
+/* Carga y vacíos */
+.gd-skel { border-radius: var(--gd-r-md); background: var(--gd-border); }
+@media (prefers-reduced-motion: no-preference) {
+  .gd-skel { animation: gd-pulse 1.4s var(--gd-ease) infinite; }
+  @keyframes gd-pulse { 50% { opacity: 0.5; } }
+}
+.gd-skel-lg { height: 36px; width: 220px; }
+.gd-skel-row { height: 24px; width: 100%; }
+.gd-empty { color: var(--gd-muted); max-width: 48ch; }

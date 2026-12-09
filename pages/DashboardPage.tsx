@@ -1,10 +1,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
-import { 
-  DollarSign, Receipt, Utensils, TrendingUp, Loader2, Calendar, 
-  LayoutDashboard, ShoppingBag, Clock, Users, Trophy, Grid3X3, ChevronDown
-} from 'lucide-react';
+import { Calendar, ChevronDown } from 'lucide-react';
+import './dashboard.css';
 import { CURRENT_RESTAURANT } from '../types';
 
 type PeriodMode = 'currentMonth' | 'month' | 'year';
@@ -624,57 +622,56 @@ const DashboardPage: React.FC = () => {
     return mins > 0 ? `${hours}h ${mins}min` : `${hours}h`;
   };
 
+  const sortedTables = [...tables].sort((a, b) =>
+    a.table_number.localeCompare(b.table_number, undefined, { numeric: true, sensitivity: 'base' })
+  );
+  const maxQuantity = Math.max(1, ...popularDishes.map(d => d.total_quantity));
+  const historicalNote = stats.historicalSales > 0
+    ? `${getPercentageOfHistorical()}% del total histórico`
+    : 'Aún no hay ventas históricas para comparar';
+
   return (
-    <div className="space-y-10 animate-in fade-in duration-700">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+    <div className="gdash">
+      <header className="gd-head">
         <div>
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-12 h-12 bg-indigo-600 rounded-2xl flex items-center justify-center text-white shadow-xl shadow-indigo-100">
-              <LayoutDashboard size={24} />
-            </div>
-            <h1 className="text-4xl font-black text-gray-900 tracking-tighter">Resumen de Operación</h1>
-          </div>
-          <p className="text-gray-500 font-medium">Métricas de rendimiento y salud de tu negocio</p>
+          <h1 className="gd-title">Resumen de operación</h1>
+          <p className="gd-muted">Métricas de rendimiento y salud de tu negocio</p>
         </div>
 
-        <div className="relative">
+        <div className="gd-period">
           <button
             type="button"
+            className="gd-btn"
+            aria-haspopup="true"
+            aria-expanded={periodMenuOpen}
             onClick={() => setPeriodMenuOpen(open => !open)}
-            className="w-full md:w-auto bg-white border border-gray-100 shadow-sm rounded-2xl px-5 py-3 flex items-center justify-between gap-4 text-xs font-black uppercase tracking-widest text-gray-600 hover:text-indigo-600 transition-colors"
           >
-            <span className="flex items-center gap-2">
-              <Calendar size={16} className="text-indigo-600" />
-              Seleccionar período
-            </span>
-            <span className="flex items-center gap-2 text-indigo-600">
-              {getPeriodLabel()}
-              <ChevronDown size={16} className={`transition-transform ${periodMenuOpen ? 'rotate-180' : ''}`} />
-            </span>
+            <Calendar size={16} aria-hidden="true" />
+            <span>{getPeriodLabel()}</span>
+            <ChevronDown size={16} aria-hidden="true" className="gd-chev" />
           </button>
 
           {periodMenuOpen && (
-            <div className="absolute right-0 mt-3 w-full md:w-[360px] bg-white border border-gray-100 rounded-3xl shadow-xl z-20 p-3 space-y-2">
+            <div className="gd-menu">
               <button
                 type="button"
+                className="gd-opt"
+                aria-pressed={periodMode === 'currentMonth'}
                 onClick={() => {
                   setPeriodMode('currentMonth');
                   setSelectedMonth(new Date().getMonth());
                   setSelectedYear(new Date().getFullYear());
                   setPeriodMenuOpen(false);
                 }}
-                className={`w-full text-left px-4 py-3 rounded-2xl text-xs font-black uppercase tracking-widest transition-all ${
-                  periodMode === 'currentMonth'
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-gray-500 hover:bg-gray-50'
-                }`}
               >
                 Mes actual
               </button>
 
-              <div className="p-3 rounded-2xl bg-gray-50 border border-gray-100 space-y-3">
+              <div className="gd-sub">
                 <button
                   type="button"
+                  className="gd-opt"
+                  aria-pressed={periodMode === 'month'}
                   onClick={() => {
                     const availableMonths = Array.from(availableMonthsByYear[selectedYear] || []);
                     if (availableMonths.length > 0 && !availableMonths.includes(selectedMonth)) {
@@ -682,35 +679,25 @@ const DashboardPage: React.FC = () => {
                     }
                     setPeriodMode('month');
                   }}
-                  className={`w-full text-left text-xs font-black uppercase tracking-widest transition-colors ${
-                    periodMode === 'month' ? 'text-indigo-600' : 'text-gray-500'
-                  }`}
                 >
-                  Seleccionar mes
+                  Elegir un mes
                 </button>
                 {periodMode === 'month' && (
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="gd-opts">
                     {MONTH_NAMES.map((month, index) => {
                       const hasSales = availableMonthsByYear[selectedYear]?.has(index) || false;
-                      const isSelected = selectedMonth === index;
-
                       return (
                         <button
                           key={month}
                           type="button"
+                          className="gd-opt"
                           disabled={!hasSales}
+                          aria-pressed={selectedMonth === index && hasSales}
                           onClick={() => {
                             if (!hasSales) return;
                             setSelectedMonth(index);
                             setPeriodMenuOpen(false);
                           }}
-                          className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
-                            isSelected && hasSales
-                              ? 'bg-indigo-600 text-white'
-                              : hasSales
-                                ? 'bg-white text-gray-600 hover:text-indigo-600 hover:bg-indigo-50'
-                                : 'bg-white/40 text-gray-300 opacity-60 cursor-not-allowed'
-                          }`}
                         >
                           {month}
                         </button>
@@ -720,31 +707,27 @@ const DashboardPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="p-3 rounded-2xl bg-gray-50 border border-gray-100 space-y-3">
+              <div className="gd-sub">
                 <button
                   type="button"
+                  className="gd-opt"
+                  aria-pressed={periodMode === 'year'}
                   onClick={() => setPeriodMode('year')}
-                  className={`w-full text-left text-xs font-black uppercase tracking-widest transition-colors ${
-                    periodMode === 'year' ? 'text-indigo-600' : 'text-gray-500'
-                  }`}
                 >
-                  Seleccionar año completo
+                  Elegir un año completo
                 </button>
                 {periodMode === 'year' && (
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="gd-opts">
                     {availableYears.map(year => (
                       <button
                         key={year}
                         type="button"
+                        className="gd-opt"
+                        aria-pressed={selectedYear === year}
                         onClick={() => {
                           setSelectedYear(year);
                           setPeriodMenuOpen(false);
                         }}
-                        className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
-                          selectedYear === year
-                            ? 'bg-indigo-600 text-white'
-                            : 'bg-white text-gray-500 hover:text-indigo-600'
-                        }`}
                       >
                         {year}
                       </button>
@@ -755,222 +738,110 @@ const DashboardPage: React.FC = () => {
             </div>
           )}
         </div>
-      </div>
+      </header>
 
-      {/* Card Facturación - Ancho completo */}
-      <div className="bg-white p-10 rounded-[3rem] border border-gray-100 shadow-sm relative overflow-hidden group">
-          <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:scale-110 transition-transform">
-            <DollarSign size={80} className="text-emerald-600" />
-          </div>
-          <div className="relative">
-            <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest mb-2 flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Facturación (Pagado)
-            </p>
-            {loading ? (
-              <div className="h-10 w-48 bg-gray-100 animate-pulse rounded-lg"></div>
-            ) : (
-              <div className="flex flex-col">
-                <span className="text-4xl font-black text-gray-900 tracking-tighter">
-                  {formatCurrency(stats.sales)}
-                </span>
-                <div className="flex items-center gap-1.5 mt-2 text-emerald-600 font-bold text-xs">
-                  <TrendingUp size={14} />
-                  <span>{getPercentageOfHistorical()}% del total histórico</span>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+      <div className="gd-grid">
+        <section className="gd-card gd-s7" aria-labelledby="gd-facturacion">
+          <h2 id="gd-facturacion">Facturación pagada</h2>
+          {loading ? (
+            <div className="gd-skel gd-skel-lg" aria-hidden="true" />
+          ) : (
+            <div>
+              <p className="gd-display">{formatCurrency(stats.sales)}</p>
+              <p className="gd-note">{historicalNote}</p>
+            </div>
+          )}
+        </section>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        {/* Card Pedidos */}
-        <div className="bg-white p-10 rounded-[3rem] border border-gray-100 shadow-sm flex flex-col justify-between">
-          <div className="relative group">
-            <div className="absolute top-0 right-0 opacity-5">
-               <ShoppingBag size={60} className="text-indigo-600" />
+        <section className="gd-card gd-s5" aria-label="Pedidos y platos">
+          <dl className="gd-pair">
+            <div>
+              <dt>Pedidos del período</dt>
+              <dd>{loading ? <span className="gd-skel gd-skel-lg" style={{ display: 'block', width: 80 }} aria-hidden="true" /> : <span className="gd-display">{stats.orders}</span>}</dd>
             </div>
-            <p className="text-[10px] font-black text-indigo-500 uppercase tracking-widest mb-4">Volumen de Pedidos</p>
-            <div className="flex items-end gap-3">
-              {loading ? (
-                <div className="h-10 w-16 bg-gray-100 animate-pulse rounded-lg"></div>
-              ) : (
-                <span className="text-5xl font-black text-gray-900 tracking-tighter">{stats.orders}</span>
-              )}
-              <Receipt className="text-indigo-200 mb-2" size={24} />
+            <div>
+              <dt>Platos en el menú</dt>
+              <dd>{loading ? <span className="gd-skel gd-skel-lg" style={{ display: 'block', width: 80 }} aria-hidden="true" /> : <span className="gd-display">{stats.dishes}</span>}</dd>
             </div>
-          </div>
-        </div>
+          </dl>
+        </section>
 
-        {/* Card Platos */}
-        <div className="bg-white p-10 rounded-[3rem] border border-gray-100 shadow-sm flex flex-col justify-between">
-          <div className="relative group">
-             <div className="absolute top-0 right-0 opacity-5">
-               <Utensils size={60} className="text-amber-600" />
+        <section className="gd-card gd-s7" aria-labelledby="gd-mesas">
+          <h2 id="gd-mesas">Ocupación de mesas</h2>
+          {occupancyLoading ? (
+            <div aria-hidden="true">
+              <div className="gd-skel gd-skel-lg" />
             </div>
-            <p className="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-4">Platos en Menú</p>
-            <div className="flex items-end gap-3">
-              {loading ? (
-                <div className="h-10 w-16 bg-gray-100 animate-pulse rounded-lg"></div>
-              ) : (
-                <span className="text-5xl font-black text-gray-900 tracking-tighter">{stats.dishes}</span>
-              )}
-              <Utensils className="text-amber-200 mb-2" size={24} />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Ocupación de mesas */}
-      <div className="bg-white p-10 rounded-[3rem] border border-gray-100 shadow-sm">
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-sm font-black uppercase tracking-widest text-gray-400">Ocupación de mesas</h3>
-          <Grid3X3 size={20} className="text-slate-600" />
-        </div>
-        {occupancyLoading ? (
-          <div className="flex flex-col items-center justify-center py-10 text-center space-y-4">
-            <div className="w-16 h-16 bg-slate-50 text-slate-400 rounded-2xl flex items-center justify-center">
-              <Loader2 size={32} className="animate-spin" />
-            </div>
-            <p className="text-gray-900 font-bold">Cargando ocupación...</p>
-          </div>
-        ) : tables.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-10 text-center space-y-4">
-            <div className="w-16 h-16 bg-slate-50 text-slate-400 rounded-2xl flex items-center justify-center">
-              <Grid3X3 size={32} />
-            </div>
-            <p className="text-gray-900 font-bold">No hay mesas configuradas</p>
-            <p className="text-xs text-gray-400">Crea mesas en la sección Mesas</p>
-          </div>
-        ) : (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2 px-4 py-2 bg-slate-50 rounded-xl border border-slate-100">
-                <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Ocupadas</span>
-                <span className="text-2xl font-black text-slate-800">{occupiedTableIds.size}</span>
-              </div>
-              <span className="text-slate-300 font-bold">/</span>
-              <div className="flex items-center gap-2 px-4 py-2 bg-slate-50 rounded-xl border border-slate-100">
-                <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Total</span>
-                <span className="text-2xl font-black text-slate-800">{tables.length}</span>
-              </div>
-            </div>
-            {occupiedTableIds.size > 0 ? (
+          ) : tables.length === 0 ? (
+            <p className="gd-empty">Aún no hay mesas configuradas. Créalas en la sección Mesas.</p>
+          ) : (
+            <>
               <div>
-                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3">Mesas ocupadas</p>
-                <div className="flex flex-wrap gap-2">
-                  {tables
-                    .filter((t) => occupiedTableIds.has(t.id))
-                    .sort((a, b) => a.table_number.localeCompare(b.table_number, undefined, { numeric: true, sensitivity: 'base' }))
-                    .map((t) => (
-                      <span
-                        key={t.id}
-                        className="inline-flex items-center px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-sm font-bold text-amber-800"
-                      >
-                        Mesa {t.table_number}
-                      </span>
-                    ))}
-                </div>
+                <p className="gd-display">{occupiedTableIds.size} de {tables.length}</p>
+                <p className="gd-note">
+                  {occupiedTableIds.size === 0 ? 'Todas las mesas están libres' : 'mesas ocupadas ahora'}
+                </p>
               </div>
-            ) : (
-              <p className="text-sm text-slate-500 font-medium">Todas las mesas están libres</p>
-            )}
-          </div>
-        )}
-      </div>
+              <ul className="gd-tables" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                {sortedTables.map(t => {
+                  const busy = occupiedTableIds.has(t.id);
+                  return (
+                    <li
+                      key={t.id}
+                      className="gd-table"
+                      data-busy={busy}
+                      aria-label={`Mesa ${t.table_number}, ${busy ? 'ocupada' : 'libre'}`}
+                    >
+                      {t.table_number}
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="gd-legend" aria-hidden="true">
+                <span><i className="gd-swatch" data-busy="true" /> Ocupada</span>
+                <span><i className="gd-swatch" /> Libre</span>
+              </div>
+            </>
+          )}
+        </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="bg-white p-10 rounded-[3rem] border border-gray-100 shadow-sm">
-           <div className="flex items-center justify-between mb-8">
-              <h3 className="text-sm font-black uppercase tracking-widest text-gray-400">Atención al Cliente</h3>
-              <Users size={20} className="text-indigo-600" />
-           </div>
-           {serviceTimeLoading ? (
-             <div className="flex flex-col items-center justify-center py-10 text-center space-y-4">
-               <div className="w-16 h-16 bg-indigo-50 text-indigo-400 rounded-2xl flex items-center justify-center">
-                 <Loader2 size={32} className="animate-spin" />
-               </div>
-               <div>
-                 <p className="text-gray-900 font-bold">Calculando tiempo promedio...</p>
-               </div>
-             </div>
-           ) : averageServiceTime !== null ? (
-             <div className="space-y-6">
-               <div className="flex items-center justify-center">
-                 <div className="w-20 h-20 bg-indigo-50 rounded-2xl flex items-center justify-center">
-                   <Clock size={40} className="text-indigo-600" />
-                 </div>
-               </div>
-               <div className="text-center">
-                 <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Tiempo Promedio de Servicio</p>
-                 <p className="text-5xl font-black text-indigo-600 tracking-tighter mb-2">
-                   {formatServiceTime(averageServiceTime)}
-                 </p>
-                 <p className="text-xs text-gray-500">{getPeriodLabel()}</p>
-               </div>
-             </div>
-           ) : (
-             <div className="flex flex-col items-center justify-center py-10 text-center space-y-4">
-               <div className="w-16 h-16 bg-indigo-50 text-indigo-400 rounded-2xl flex items-center justify-center">
-                 <Clock size={32} />
-               </div>
-               <div>
-                 <p className="text-gray-900 font-bold">No hay datos disponibles</p>
-                 <p className="text-xs text-gray-400">Aún no hay batches servidos en este período</p>
-               </div>
-             </div>
-           )}
-        </div>
+        <section className="gd-card gd-s5" aria-labelledby="gd-servicio">
+          <h2 id="gd-servicio">Tiempo promedio de servicio</h2>
+          {serviceTimeLoading ? (
+            <div className="gd-skel gd-skel-lg" aria-hidden="true" />
+          ) : averageServiceTime !== null ? (
+            <div>
+              <p className="gd-display">{formatServiceTime(averageServiceTime)}</p>
+              <p className="gd-note">{getPeriodLabel()}</p>
+            </div>
+          ) : (
+            <p className="gd-empty">Aún no hay pedidos servidos en este período.</p>
+          )}
+        </section>
 
-        <div className="bg-white p-10 rounded-[3rem] border border-gray-100 shadow-sm">
-           <div className="flex items-center justify-between mb-8">
-              <h3 className="text-sm font-black uppercase tracking-widest text-gray-400">Popularidad</h3>
-              <TrendingUp size={20} className="text-emerald-600" />
-           </div>
-           {popularDishesLoading ? (
-             <div className="flex flex-col items-center justify-center py-10 text-center space-y-4">
-               <div className="w-16 h-16 bg-emerald-50 text-emerald-400 rounded-2xl flex items-center justify-center">
-                 <Loader2 size={32} className="animate-spin" />
-               </div>
-               <div>
-                 <p className="text-gray-900 font-bold">Calculando platos más vendidos...</p>
-               </div>
-             </div>
-           ) : popularDishes.length > 0 ? (
-             <div className="space-y-3">
-               {popularDishes.map((dish, index) => (
-                 <div key={dish.menu_item_id} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
-                   <div className="flex items-center gap-3 flex-1">
-                     <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-xs ${
-                       index === 0 ? 'bg-emerald-600 text-white' :
-                       index === 1 ? 'bg-emerald-500 text-white' :
-                       index === 2 ? 'bg-emerald-400 text-white' :
-                       'bg-gray-200 text-gray-600'
-                     }`}>
-                       {index + 1}
-                     </div>
-                     <div className="flex-1 min-w-0">
-                       <p className="text-sm font-bold text-gray-900 truncate">{dish.name}</p>
-                       <p className="text-[10px] text-gray-500 font-medium">{dish.total_quantity} {dish.total_quantity === 1 ? 'venta' : 'ventas'}</p>
-                     </div>
-                   </div>
-                   {index === 0 && (
-                     <Trophy size={18} className="text-emerald-600 flex-shrink-0" />
-                   )}
-                 </div>
-               ))}
-             </div>
-           ) : (
-             <div className="flex flex-col items-center justify-center py-10 text-center space-y-4">
-               <div className="w-16 h-16 bg-emerald-50 text-emerald-400 rounded-2xl flex items-center justify-center">
-                 <Utensils size={32} />
-               </div>
-               <div>
-                 <p className="text-gray-900 font-bold">No hay datos disponibles</p>
-                 <p className="text-xs text-gray-400">Aún no hay platos vendidos</p>
-               </div>
-             </div>
-           )}
-        </div>
+        <section className="gd-card" aria-labelledby="gd-popularidad">
+          <h2 id="gd-popularidad">Platos más vendidos</h2>
+          {popularDishesLoading ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-hidden="true">
+              <div className="gd-skel gd-skel-row" />
+              <div className="gd-skel gd-skel-row" />
+              <div className="gd-skel gd-skel-row" />
+            </div>
+          ) : popularDishes.length > 0 ? (
+            <ol className="gd-rank">
+              {popularDishes.map((dish, index) => (
+                <li key={dish.menu_item_id}>
+                  <span className="gd-rank-n">{index + 1}</span>
+                  <span className="gd-rank-name">{dish.name}</span>
+                  <span className="gd-rank-qty">{dish.total_quantity} {dish.total_quantity === 1 ? 'venta' : 'ventas'}</span>
+                  <span className="gd-bar" style={{ width: `${(dish.total_quantity / maxQuantity) * 100}%` }} />
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="gd-empty">Aún no hay platos vendidos en este período.</p>
+          )}
+        </section>
       </div>
     </div>
   );
