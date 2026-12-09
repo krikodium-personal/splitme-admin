@@ -334,9 +334,10 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
             {unplaced.length === 0 && <span className="text-xs text-gray-400">Todas las mesas están en el plano.</span>}
             {unplaced.map(t => <button key={t.id} className={btn} onClick={() => placeTable(t)}>Mesa {t.table_number}</button>)}
           </div>
-          {(selected || (selTable && layout.tables[selTable])) && (
-            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-100">
+          {/* La fila siempre ocupa su lugar: si apareciera al seleccionar, el plano bajaría y la mesa se movería bajo el dedo */}
+          <div className="flex flex-wrap items-center gap-2 pt-2 min-h-[46px] border-t border-gray-100">
               <span className="text-xs text-gray-500 mr-1">Selección:</span>
+              {!selected && !(selTable && layout.tables[selTable]) && <span className="text-xs text-gray-400">Toca una mesa o un elemento del plano para ver sus opciones.</span>}
               {selected && <>
                 <button className={btn + ' flex items-center gap-1'} onClick={() => rotateSel(90)}><RotateCw size={14} /> Girar 90°</button>
                 <button className={btn} onClick={() => rotateSel(-15)}>↺ 15°</button>
@@ -347,10 +348,9 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
                 <button aria-pressed={layout.tables[selTable].shape === 'round'} className={(layout.tables[selTable].shape === 'round' ? btnActivo : btn) + ' flex items-center gap-1'} onClick={() => setLayout(p => ({ ...p, tables: { ...p.tables, [selTable]: { ...p.tables[selTable], shape: 'round' } } }))}><Circle size={14} /> Redonda</button>
                 <button aria-pressed={layout.tables[selTable].shape === 'square'} className={(layout.tables[selTable].shape === 'square' ? btnActivo : btn) + ' flex items-center gap-1'} onClick={() => setLayout(p => ({ ...p, tables: { ...p.tables, [selTable]: { ...p.tables[selTable], shape: 'square' } } }))}><Square size={14} /> Cuadrada</button>
                 <button aria-pressed={layout.tables[selTable].shape === 'rect'} className={(layout.tables[selTable].shape === 'rect' ? btnActivo : btn) + ' flex items-center gap-1'} onClick={() => setLayout(p => ({ ...p, tables: { ...p.tables, [selTable]: { ...p.tables[selTable], shape: 'rect' } } }))}><RectangleHorizontal size={14} /> Rectangular</button>
-                <button className={btn + ' flex items-center gap-1'} onClick={() => removeTableFromPlan(selTable)}><Minus size={14} /> Quitar del plano</button>
+                <button className={btn + ' flex items-center gap-1 text-rose-600'} onClick={() => setConfirmDel('t:' + selTable)}><Trash2 size={14} /> Quitar del plano</button>
               </>}
             </div>
-          )}
         </div>
       )}
 
@@ -479,11 +479,11 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
       {confirmDel && (
         <div className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-md flex items-center justify-center p-4" onClick={() => setConfirmDel(null)}>
           <div className="bg-white rounded-3xl p-8 max-w-sm w-full space-y-5" onClick={e => e.stopPropagation()}>
-            <h3 className="text-xl font-medium text-gray-900">¿Eliminar este elemento del plano?</h3>
-            <p className="text-sm text-gray-500">Se quita del dibujo. Puedes volver a añadirlo cuando quieras.</p>
+            <h3 className="text-xl font-medium text-gray-900">{confirmDel.startsWith('t:') ? '¿Quitar esta mesa del plano?' : '¿Eliminar este elemento del plano?'}</h3>
+            <p className="text-sm text-gray-500">{confirmDel.startsWith('t:') ? 'La mesa no se borra: solo deja de aparecer en el dibujo y podrás ubicarla de nuevo cuando quieras.' : 'Se quita del dibujo. Puedes volver a añadirlo cuando quieras.'}</p>
             <div className="flex gap-3 justify-end">
               <button className={btn} onClick={() => setConfirmDel(null)}>Cancelar</button>
-              <button className="px-4 py-2 rounded-lg text-sm font-medium bg-rose-600 text-white" onClick={() => { setLayout(p => ({ ...p, items: p.items.filter(i => i.id !== confirmDel) })); setSelItem(null); setConfirmDel(null); }}>Eliminar</button>
+              <button className="px-4 py-2 rounded-lg text-sm font-medium bg-rose-600 text-white" onClick={() => { if (confirmDel.startsWith('t:')) removeTableFromPlan(confirmDel.slice(2)); else { setLayout(p => ({ ...p, items: p.items.filter(i => i.id !== confirmDel) })); setSelItem(null); } setConfirmDel(null); }}>{confirmDel.startsWith('t:') ? 'Quitar' : 'Eliminar'}</button>
             </div>
           </div>
         </div>
