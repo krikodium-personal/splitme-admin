@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Plus, Edit2, Trash2, Star, AlertTriangle, Store, Tag, Search, Utensils, ChevronRight, ArrowUpDown, Loader2, X, Save, LayoutGrid, List, CheckSquare, Square, Heading } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CURRENT_RESTAURANT, MenuItem, MenuSectionHeader } from '../types';
+import { getMenuScope, menuOwnerOr, menuOwnerFields, menuScopeKey, menuPath } from '../lib/menuScope';
 import { supabase } from '../supabase';
 
 const MenuListPage: React.FC = () => {
@@ -21,6 +22,16 @@ const MenuListPage: React.FC = () => {
   const filterNew = searchParams.get('new') === 'true';
   const filterAvailable = searchParams.get('available') === 'true';
   
+  // Alcance del menú: en un local con menú compartido solo se ajusta precio (si el modo lo permite), disponibilidad y stock del local
+  const scope = getMenuScope();
+  const canEdit = scope?.canEditContent ?? true;
+  const ajustesLocal = scope?.kind === 'local' && scope.centralMenu;
+  const esMenuCentral = scope?.kind === 'chain';
+  const [itemToSettings, setItemToSettings] = useState<any | null>(null);
+  const [settingsPrice, setSettingsPrice] = useState('');
+  const [settingsStock, setSettingsStock] = useState('');
+  const [settingsAvailable, setSettingsAvailable] = useState(true);
+  const [savingSettings, setSavingSettings] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<any | null>(null);
   const [itemToEditTags, setItemToEditTags] = useState<MenuItem | null>(null);
   const [globalTags, setGlobalTags] = useState<string[]>([]);
@@ -51,7 +62,7 @@ const MenuListPage: React.FC = () => {
   }, [selectedParentId, selectedSubId, CURRENT_RESTAURANT?.id]);
 
   const fetchSectionHeaders = async () => {
-    if (!CURRENT_RESTAURANT?.id || !selectedParentId) {
+    if (!getMenuScope() || !selectedParentId) {
       setSectionHeaders([]);
       return;
     }
@@ -59,7 +70,7 @@ const MenuListPage: React.FC = () => {
       const q = supabase
         .from('menu_section_headers')
         .select('*')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id)
+        .or(menuOwnerOr())
         .eq('category_id', selectedParentId);
       if (selectedSubId) {
         q.eq('subcategory_id', selectedSubId);
@@ -75,9 +86,9 @@ const MenuListPage: React.FC = () => {
   };
 
   const loadGlobalTags = () => {
-    if (!CURRENT_RESTAURANT?.id) return;
+    if (!getMenuScope()) return;
     try {
-      const savedTags = JSON.parse(localStorage.getItem(`splitme_tags_${CURRENT_RESTAURANT.id}`) || '["Vegetariano", "Sin Gluten", "Vegano", "Picante", "Chef Suggestion"]');
+      const savedTags = JSON.parse(localStorage.getItem(`splitme_tags_${menuScopeKey()}`) || '["Vegetariano", "Sin Gluten", "Vegano", "Picante", "Chef Suggestion"]');
       setGlobalTags(savedTags);
     } catch (e) {
       console.error("Error loading global tags:", e);
@@ -107,7 +118,7 @@ const MenuListPage: React.FC = () => {
   }, [searchParams, categories]);
 
   const fetchInitialData = async () => {
-    if (!CURRENT_RESTAURANT?.id) {
+    if (!getMenuScope()) {
       setLoading(false);
       return;
     }
@@ -117,7 +128,7 @@ const MenuListPage: React.FC = () => {
       const { data: catData } = await supabase
         .from('categories')
         .select('id, name, parent_id')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id)
+        .or(menuOwnerOr())
         .order('sort_order');
       
       if (catData) setCategories(catData);
@@ -125,9 +136,31 @@ const MenuListPage: React.FC = () => {
       const { data: itemData } = await supabase
         .from('menu_items')
         .select('*, main_category:categories!category_id(id, name), sub_category:categories!subcategory_id(id, name)')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id);
+        .or(menuOwnerOr());
       
-      if (itemData) setItems(itemData as any);
+      if (itemData) {
+        let merged: any[] = itemData as any[];
+        if (ajustesLocal && scope?.restaurantId) {
+          // Ajustes del local sobre el menú central: precio, disponibilidad y stock (el stock siempre es del local)
+          const { data: ovs } = await (supabase as any).from('menu_item_locales').select('*').eq('restaurant_id', scope.restaurantId);
+          const byItem: Record<string, any> = {};
+          (ovs || []).forEach((o: any) => { byItem[o.menu_item_id] = o; });
+          merged = merged.map(it => {
+            const ov = byItem[it.id];
+            const avail = ov?.is_available ?? (it.availability ?? it.is_available ?? true);
+            return {
+              ...it,
+              central_price: it.price,
+              price: scope.localPrices && ov?.price != null ? ov.price : it.price,
+              availability: avail,
+              is_available: avail,
+              stock_quantity: ov?.stock_quantity ?? null,
+              _ov: ov || null,
+            };
+          });
+        }
+        setItems(merged as any);
+      }
     } catch (err) {
       console.error("Error fetching menu data:", err);
     } finally {
@@ -168,16 +201,53 @@ const MenuListPage: React.FC = () => {
   const toggleAvailability = async (e: React.MouseEvent, id: string, currentAvailability: boolean) => {
     e.stopPropagation();
     const newVal = !currentAvailability;
-    const { error } = await supabase
-      .from('menu_items')
-      .update({ availability: newVal, is_available: newVal })
-      .eq('id', id);
+    const { error } = ajustesLocal && scope?.restaurantId
+      ? await (supabase as any).from('menu_item_locales').upsert({ menu_item_id: id, restaurant_id: scope.restaurantId, is_available: newVal, updated_at: new Date().toISOString() }, { onConflict: 'menu_item_id,restaurant_id' })
+      : await supabase.from('menu_items').update({ availability: newVal, is_available: newVal }).eq('id', id);
     
     if (!error) {
       setItems(prev => prev.map(item => 
         item.id === id ? { ...item, availability: newVal, is_available: newVal } : item
       ));
     }
+  };
+
+  const openItem = (item: any) => {
+    if (selectionMode) return;
+    if (ajustesLocal) {
+      setItemToSettings(item);
+      setSettingsPrice(item._ov?.price != null ? String(item._ov.price) : '');
+      setSettingsStock(item._ov?.stock_quantity != null ? String(item._ov.stock_quantity) : '');
+      setSettingsAvailable(getAvailability(item));
+    } else {
+      navigate(menuPath(`/edit/${item.id}`));
+    }
+  };
+
+  const saveLocalSettings = async () => {
+    if (!itemToSettings || !scope?.restaurantId) return;
+    setSavingSettings(true);
+    const price = settingsPrice.trim() === '' ? null : Number(settingsPrice);
+    const stock = settingsStock.trim() === '' ? null : Math.max(0, Math.trunc(Number(settingsStock)));
+    const row = {
+      menu_item_id: itemToSettings.id,
+      restaurant_id: scope.restaurantId,
+      price: scope.localPrices ? price : null,
+      is_available: settingsAvailable,
+      stock_quantity: stock,
+      updated_at: new Date().toISOString(),
+    };
+    const { error } = await (supabase as any).from('menu_item_locales').upsert(row, { onConflict: 'menu_item_id,restaurant_id' });
+    setSavingSettings(false);
+    if (error) { alert(`No se pudieron guardar los ajustes: ${error.message}`); return; }
+    setItems(prev => prev.map((it: any) => it.id === itemToSettings.id ? {
+      ...it,
+      price: scope.localPrices && price != null ? price : it.central_price,
+      availability: settingsAvailable, is_available: settingsAvailable,
+      stock_quantity: stock,
+      _ov: row,
+    } : it));
+    setItemToSettings(null);
   };
 
   const confirmDelete = async () => {
@@ -201,12 +271,12 @@ const MenuListPage: React.FC = () => {
   };
 
   const addCustomTag = () => {
-    if (!CURRENT_RESTAURANT?.id) return;
+    if (!getMenuScope()) return;
     const val = newTagInput.trim();
     if (val && !globalTags.includes(val)) {
       const updatedTags = [...globalTags, val];
       setGlobalTags(updatedTags);
-      localStorage.setItem(`splitme_tags_${CURRENT_RESTAURANT.id}`, JSON.stringify(updatedTags));
+      localStorage.setItem(`splitme_tags_${menuScopeKey()}`, JSON.stringify(updatedTags));
       setNewTagInput('');
       if (!editingTags.includes(val)) {
         setEditingTags([...editingTags, val]);
@@ -315,14 +385,14 @@ const MenuListPage: React.FC = () => {
   }, [categories, bulkCategoryId]);
 
   const addSectionHeader = async () => {
-    if (!newSectionTitle.trim() || !selectedParentId || !CURRENT_RESTAURANT?.id) return;
+    if (!newSectionTitle.trim() || !selectedParentId || !getMenuScope()) return;
     setAddingSection(true);
     try {
       const maxOrder = Math.max(0, ...sectionHeaders.map(s => s.sort_order || 0));
       const { data, error } = await supabase
         .from('menu_section_headers')
         .insert({
-          restaurant_id: CURRENT_RESTAURANT.id,
+          ...menuOwnerFields(),
           category_id: selectedParentId,
           subcategory_id: selectedSubId || null,
           title: newSectionTitle.trim(),
@@ -428,7 +498,7 @@ const MenuListPage: React.FC = () => {
     return categories.filter(c => c.parent_id === selectedParentId);
   }, [categories, selectedParentId]);
   const hasSubcategories = subCats.length > 0;
-  const canAddSections = Boolean(selectedParentId);
+  const canAddSections = Boolean(selectedParentId) && canEdit;
 
   return (
     <div className="space-y-8 animate-in fade-in duration-700">
@@ -447,6 +517,61 @@ const MenuListPage: React.FC = () => {
               <button onClick={confirmDelete} className="flex-1 px-6 py-4 rounded-2xl font-black bg-rose-600 text-white hover:bg-rose-700 shadow-xl">Borrar</button>
             </div>
           </div>
+        </div>
+      )}
+
+      {itemToSettings && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-[2.5rem] p-8 max-w-md w-full shadow-2xl animate-in zoom-in-95">
+            <div className="flex items-start justify-between mb-6">
+              <div>
+                <p className="text-[10px] font-black uppercase text-gray-400 tracking-widest">Ajustes de este local</p>
+                <h3 className="text-2xl font-black text-gray-900 tracking-tight">{itemToSettings.name}</h3>
+              </div>
+              <button onClick={() => setItemToSettings(null)} className="p-2 text-gray-400 hover:text-gray-900"><X size={22} /></button>
+            </div>
+            <div className="space-y-5">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-bold text-gray-700">Disponible en este local</span>
+                <button
+                  type="button"
+                  onClick={() => setSettingsAvailable(v => !v)}
+                  className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 transition-colors ${settingsAvailable ? 'bg-emerald-500 border-emerald-500' : 'bg-rose-500 border-rose-500'}`}
+                >
+                  <span className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow transition-transform ${settingsAvailable ? 'translate-x-5' : 'translate-x-1'}`} />
+                </button>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-black uppercase text-gray-400 tracking-widest">Stock de este local</label>
+                <input type="number" min="0" value={settingsStock} onChange={e => setSettingsStock(e.target.value)} placeholder="Vacío = sin control de stock" className="w-full bg-gray-50 rounded-2xl py-3 px-4 font-bold text-gray-900 outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              {scope?.localPrices ? (
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black uppercase text-gray-400 tracking-widest">Precio en este local</label>
+                  <input type="number" min="0" value={settingsPrice} onChange={e => setSettingsPrice(e.target.value)} placeholder={`Vacío = precio del restaurante ($${Number(itemToSettings.central_price).toLocaleString('es-CL')})`} className="w-full bg-gray-50 rounded-2xl py-3 px-4 font-bold text-gray-900 outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+              ) : (
+                <p className="text-xs text-gray-500">El precio ({`$${Number(itemToSettings.central_price).toLocaleString('es-CL')}`}) es el mismo en todos los locales y se cambia desde el menú central del restaurante.</p>
+              )}
+            </div>
+            <div className="flex gap-3 mt-8">
+              <button onClick={() => setItemToSettings(null)} className="flex-1 py-3 rounded-2xl font-bold text-gray-500 bg-gray-100 hover:bg-gray-200">Cancelar</button>
+              <button onClick={saveLocalSettings} disabled={savingSettings} className="flex-[2] py-3 rounded-2xl font-black text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 flex items-center justify-center gap-2">
+                {savingSettings ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />} Guardar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {ajustesLocal && (
+        <div className="p-4 bg-indigo-50 border border-indigo-100 rounded-2xl text-sm text-indigo-700 font-medium">
+          El menú de este restaurante se administra a nivel restaurante. Aquí puedes ajustar la disponibilidad{scope?.localPrices ? ', el precio' : ''} y el stock de este local: toca un plato.
+        </div>
+      )}
+      {esMenuCentral && (
+        <div className="p-4 bg-indigo-50 border border-indigo-100 rounded-2xl text-sm text-indigo-700 font-medium">
+          Estás editando el menú central del restaurante. Los cambios se ven en todos sus locales{scope?.mode === 'shared_local_prices' ? ' (cada local puede fijar su propio precio)' : ''}. El stock se carga en cada local.
         </div>
       )}
 
@@ -669,16 +794,16 @@ const MenuListPage: React.FC = () => {
               <List size={18} />
             </button>
           </div>
-          <button
+          {canEdit && <button
             onClick={() => { setSelectionMode(!selectionMode); setSelectedIds(new Set()); }}
             className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all flex items-center gap-2 ${selectionMode ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-500 hover:bg-indigo-50 hover:text-indigo-600'}`}
           >
             {selectionMode ? <CheckSquare size={16} /> : <Square size={16} />}
             Seleccionar
-          </button>
-          <Link to="/create" className="ml-auto bg-indigo-600 text-white px-8 py-3.5 rounded-2xl font-black hover:bg-indigo-700 shadow-xl flex items-center justify-center gap-3">
+          </button>}
+          {canEdit && <Link to={menuPath("/create")} className="ml-auto bg-indigo-600 text-white px-8 py-3.5 rounded-2xl font-black hover:bg-indigo-700 shadow-xl flex items-center justify-center gap-3">
             <Plus size={20} /> Nuevo Producto
-          </Link>
+          </Link>}
         </div>
       </div>
 
@@ -798,7 +923,7 @@ const MenuListPage: React.FC = () => {
                     {group.items.map(item => (
                 <div 
                   key={item.id} 
-                  onClick={() => !selectionMode && navigate(`/edit/${item.id}`)}
+                  onClick={() => openItem(item)}
                   className={`group bg-white rounded-[2.5rem] border shadow-sm overflow-hidden flex flex-col transition-all duration-500 relative ${selectionMode ? 'cursor-default border-2' : 'cursor-pointer border-gray-100 hover:shadow-2xl'} ${selectedIds.has(item.id) ? 'border-indigo-500 ring-2 ring-indigo-200' : ''}`}
                 >
                   {selectionMode && (
@@ -814,9 +939,9 @@ const MenuListPage: React.FC = () => {
                       <img src={item.image_url} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" alt={item.name} />
                     )}
                     <div className="absolute top-4 right-4 flex flex-col gap-2">
-                       <button onClick={(e) => toggleFeatured(e, item.id, item.is_featured)} className={`p-2 rounded-xl backdrop-blur-md transition-all ${item.is_featured ? 'bg-amber-400 text-white' : 'bg-white/90 text-gray-400'}`}>
+                       {canEdit && <button onClick={(e) => toggleFeatured(e, item.id, item.is_featured)} className={`p-2 rounded-xl backdrop-blur-md transition-all ${item.is_featured ? 'bg-amber-400 text-white' : 'bg-white/90 text-gray-400'}`}>
                         <Star size={16} fill={item.is_featured ? 'white' : 'none'} />
-                      </button>
+                      </button>}
                     </div>
                   </div>
                   <div className="p-6">
@@ -840,16 +965,16 @@ const MenuListPage: React.FC = () => {
                           >
                             <span className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition-transform ${getAvailability(item) ? 'translate-x-5' : 'translate-x-1'}`} />
                           </button>
-                          <span className="text-[10px] font-black uppercase text-gray-500 tracking-widest">
+                          {!esMenuCentral && <span className="text-[10px] font-black uppercase text-gray-500 tracking-widest">
                             {item.stock_quantity != null ? `Stock: ${item.stock_quantity}` : 'Sin stock'}
-                          </span>
+                          </span>}
                         </div>
                         <span className="text-[10px] font-black uppercase text-gray-400 tracking-widest">Prep: {item.preparation_time_min}m</span>
                       </div>
                       <div className="flex items-center justify-end gap-2">
-                        <button onClick={(e) => { e.stopPropagation(); openEditTagsModal(item); }} className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="Editar etiquetas dietéticas"><Tag size={14} /></button>
+                        {canEdit && <button onClick={(e) => { e.stopPropagation(); openEditTagsModal(item); }} className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="Editar etiquetas dietéticas"><Tag size={14} /></button>}
                         {!selectionMode && <Edit2 size={14} className="text-gray-400" />}
-                        <button onClick={(e) => { e.stopPropagation(); setItemToDelete(item); }} className="text-gray-400 hover:text-rose-500"><Trash2 size={14} /></button>
+                        {canEdit && <button onClick={(e) => { e.stopPropagation(); setItemToDelete(item); }} className="text-gray-400 hover:text-rose-500"><Trash2 size={14} /></button>}
                       </div>
                     </div>
                   </div>
@@ -899,7 +1024,7 @@ const MenuListPage: React.FC = () => {
                         {group.items.map(item => (
                       <tr
                         key={item.id}
-                        onClick={() => !selectionMode && navigate(`/edit/${item.id}`)}
+                        onClick={() => openItem(item)}
                         className={`border-b border-gray-50 hover:bg-gray-50/50 transition-colors ${selectionMode ? 'cursor-default' : 'cursor-pointer'} ${selectedIds.has(item.id) ? 'bg-indigo-50/50' : ''}`}
                       >
                         {selectionMode && (
@@ -939,7 +1064,7 @@ const MenuListPage: React.FC = () => {
                           </button>
                         </td>
                         <td className="p-4 text-sm font-bold text-gray-700">
-                          {item.stock_quantity != null ? item.stock_quantity : '—'}
+                          {!esMenuCentral && item.stock_quantity != null ? item.stock_quantity : '—'}
                         </td>
                         <td className="p-4 text-sm text-gray-600">{(item as any).main_category?.name || '—'}</td>
                         <td className="p-4 text-sm text-gray-600">{(item as any).sub_category?.name || '—'}</td>
@@ -959,9 +1084,13 @@ const MenuListPage: React.FC = () => {
                         )}
                         <td className="p-4 text-right">
                           <div className="flex items-center justify-end gap-2">
-                            <button onClick={(e) => { e.stopPropagation(); toggleFeatured(e, item.id, item.is_featured); }} className={`p-2 rounded-lg ${item.is_featured ? 'text-amber-500' : 'text-gray-300 hover:text-amber-400'}`}><Star size={16} fill={item.is_featured ? 'currentColor' : 'none'} /></button>
-                            <button onClick={(e) => { e.stopPropagation(); openEditTagsModal(item); }} className="p-2 text-gray-400 hover:text-indigo-600 rounded-lg"><Tag size={16} /></button>
-                            <button onClick={(e) => { e.stopPropagation(); setItemToDelete(item); }} className="p-2 text-gray-400 hover:text-rose-500 rounded-lg"><Trash2 size={16} /></button>
+                            {canEdit ? (
+                              <>
+                                <button onClick={(e) => { e.stopPropagation(); toggleFeatured(e, item.id, item.is_featured); }} className={`p-2 rounded-lg ${item.is_featured ? 'text-amber-500' : 'text-gray-300 hover:text-amber-400'}`}><Star size={16} fill={item.is_featured ? 'currentColor' : 'none'} /></button>
+                                <button onClick={(e) => { e.stopPropagation(); openEditTagsModal(item); }} className="p-2 text-gray-400 hover:text-indigo-600 rounded-lg"><Tag size={16} /></button>
+                                <button onClick={(e) => { e.stopPropagation(); setItemToDelete(item); }} className="p-2 text-gray-400 hover:text-rose-500 rounded-lg"><Trash2 size={16} /></button>
+                              </>
+                            ) : <Edit2 size={16} className="text-gray-400" />}
                           </div>
                         </td>
                       </tr>

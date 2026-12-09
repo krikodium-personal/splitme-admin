@@ -15,6 +15,8 @@ import WaitersPage from './pages/WaitersPage';
 import TablesPage from './pages/TablesPage';
 import LoginPage from './pages/LoginPage';
 import SuperAdminPage from './pages/SuperAdminPage';
+import { setChainScope } from './lib/menuScope';
+import { MenuMode } from './types';
 import ChainDetailsPage from './pages/ChainDetailsPage';
 import RestaurantDetailsPage from './pages/RestaurantDetailsPage';
 import RestaurantUsersPage from './pages/RestaurantUsersPage';
@@ -84,6 +86,17 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
   const restaurantIdFromPath = location.pathname.match(/^\/super-admin\/restaurant\/([^/]+)/)?.[1];
   // El super admin ve las pantallas del restaurante fuera de /super-admin (rutas /orders, /menu, ...)
   const isRestaurantRoute = isSuper && !location.pathname.startsWith('/super-admin');
+  // Pantallas de un restaurante (cadena): /super-admin/chain/:id y su menú central
+  const chainIdFromPath = isSuper ? location.pathname.match(/^\/super-admin\/chain\/([^/]+)/)?.[1] : undefined;
+  const isChainMenuRoute = !!chainIdFromPath && /^\/super-admin\/chain\/[^/]+\/(menu|create|edit|menu-structure)/.test(location.pathname);
+  const [chainInfo, setChainInfo] = useState<{ id: string; name: string; menu_mode: MenuMode } | null>(null);
+  useEffect(() => {
+    if (!chainIdFromPath) { setChainInfo(null); return; }
+    supabase.from('chains').select('id, name, menu_mode').eq('id', chainIdFromPath).single()
+      .then(({ data }: any) => setChainInfo(data || null));
+  }, [chainIdFromPath, location.pathname]);
+  // El alcance del menú (central o de un local) se fija al dibujar, antes que las pantallas que lo leen
+  setChainScope(isChainMenuRoute && chainInfo?.id === chainIdFromPath ? { chainId: chainInfo!.id, mode: chainInfo!.menu_mode } : null);
   const managedId = isSuper ? (restaurantIdFromPath ?? (isRestaurantRoute ? readManagedId() : null)) : null;
   const [selectedRestaurant, setSelectedRestaurant] = useState<Restaurant | null>(null);
   // Para el super admin, el restaurante "actual" es el que está administrando; para el resto, el suyo
@@ -114,7 +127,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
 
   useEffect(() => {
     if (managedId) {
-      supabase.from('restaurants').select('*, chains(name)').eq('id', managedId).single()
+      supabase.from('restaurants').select('*, chains(name, menu_mode)').eq('id', managedId).single()
         .then(({ data }) => {
           if (data) setGlobalRestaurant(data as unknown as Restaurant);
           setSelectedRestaurant(data || null);
@@ -389,17 +402,34 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
       <SidebarLink to="/waiters" icon={Users} label="Meseros" onMobileClick={close} />
       <SidebarLink to="/feedback" icon={BarChart3} label="Calidad" onMobileClick={close} />
       <SidebarLink to="/ai-analysis" icon={BrainCircuit} label="Análisis AI" onMobileClick={close} />
-      <SidebarLink to="/create" icon={PlusCircle} label="Añadir" onMobileClick={close} />
-      <SidebarLink to="/menu-structure" icon={FolderTree} label="Estructura menú" onMobileClick={close} />
+      {!menuCentral && <SidebarLink to="/create" icon={PlusCircle} label="Añadir" onMobileClick={close} />}
+      {!menuCentral && <SidebarLink to="/menu-structure" icon={FolderTree} label="Estructura menú" onMobileClick={close} />}
       <SidebarLink to="/settings" icon={Settings} label="Configuración" onMobileClick={close} />
     </>
   );
 
   // En el panel global del super admin hay un único enlace («Inicio»): se oculta la barra lateral y el contenido ocupa todo el ancho.
-  const sinBarra = isSuper && !managedId;
+  const sinBarra = isSuper && !managedId && !chainIdFromPath;
+  const menuCentral = !!restaurant?.chains?.menu_mode && restaurant.chains.menu_mode !== 'per_local';
+
+  const chainNav = (close?: () => void) => (
+    <>
+      <SidebarLink to="/super-admin" icon={Globe} label="Inicio" onMobileClick={close} />
+      <div className="px-4 py-2 mt-4 text-xs font-black text-gray-400 uppercase tracking-widest truncate">{chainInfo?.name || 'Cargando...'}</div>
+      <SidebarLink to={`/super-admin/chain/${chainIdFromPath}`} icon={Store} label="Locales y modo de menú" onMobileClick={close} />
+      {chainInfo && chainInfo.menu_mode !== 'per_local' && (
+        <>
+          <div className="px-4 pt-4 pb-1 text-[10px] font-black text-gray-300 uppercase tracking-widest">Menú central</div>
+          <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/menu`} icon={List} label="Productos" onMobileClick={close} />
+          <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/create`} icon={PlusCircle} label="Añadir" onMobileClick={close} />
+          <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/menu-structure`} icon={FolderTree} label="Estructura menú" onMobileClick={close} />
+        </>
+      )}
+    </>
+  );
 
   const renderNav = (close?: () => void) =>
-    isSuper ? (
+    isSuper && chainIdFromPath && !managedId ? chainNav(close) : isSuper ? (
       <>
         <SidebarLink to="/super-admin" icon={Globe} label="Inicio" onMobileClick={close} />
         {managedId && (
@@ -568,7 +598,8 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
                 <Menu size={24} className="text-gray-700" />
               </button>
               {restaurant && <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{restaurant.name}</span>}
-              {!restaurant && profile?.role === 'super_admin' && <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-gray-200">Panel Central</span>}
+              {!restaurant && chainInfo && <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{chainInfo.name}</span>}
+              {!restaurant && !chainInfo && profile?.role === 'super_admin' && <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-gray-200">Panel Central</span>}
             </div>
             <div className="flex items-center gap-3">
               <button
@@ -604,7 +635,9 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
                     <div className="flex items-center justify-center py-24"><Loader2 className="text-indigo-600 animate-spin" size={32} /></div>
                   )
                 ) : <Navigate to="/super-admin" replace />
-              ) : children}
+              ) : (isChainMenuRoute && chainInfo?.id !== chainIdFromPath ? (
+                <div className="flex items-center justify-center py-24"><Loader2 className="text-indigo-600 animate-spin" size={32} /></div>
+              ) : children)}
             </div>
           </NewBatchesContext.Provider>
         </main>
@@ -658,7 +691,7 @@ const App: React.FC = () => {
       if (p) {
         setProfile(p);
         if (p.restaurant_id) {
-          const { data: r } = await supabase.from('restaurants').select('*').eq('id', p.restaurant_id).maybeSingle();
+          const { data: r } = await supabase.from('restaurants').select('*, chains(name, menu_mode)').eq('id', p.restaurant_id).maybeSingle();
           if (r) { setRestaurant(r); setGlobalRestaurant(r); }
         }
       }
@@ -688,6 +721,10 @@ const App: React.FC = () => {
                   <>
                     <Route path="/super-admin" element={<SuperAdminPage />} />
                     <Route path="/super-admin/chain/:chainId" element={<ChainDetailsPage />} />
+                    <Route path="/super-admin/chain/:chainId/menu" element={<MenuListPage />} />
+                    <Route path="/super-admin/chain/:chainId/create" element={<CreateItemPage />} />
+                    <Route path="/super-admin/chain/:chainId/edit/:id" element={<CreateItemPage />} />
+                    <Route path="/super-admin/chain/:chainId/menu-structure" element={<ManagedMenuStructurePage />} />
                     <Route path="/super-admin/restaurant/:id" element={<RestaurantDetailsPage />} />
                     <Route path="/super-admin/restaurant/:id/users" element={<RestaurantUsersPage />} />
                     {/* Pantallas de administración del restaurante que el super admin está administrando */}

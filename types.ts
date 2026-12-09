@@ -7,7 +7,7 @@ export interface Restaurant {
   access_code?: string;
   plan: 'Basic' | 'Premium' | 'Enterprise';
   chain_id?: string | null;
-  chains?: { name: string } | null;
+  chains?: { name: string; menu_mode?: MenuMode } | null;
 }
 
 // Restaurante (cadena): agrupa uno o más locales. Cada fila de "restaurants" en la base es un LOCAL.

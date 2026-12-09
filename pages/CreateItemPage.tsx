@@ -9,6 +9,7 @@ import {
 import { NewMenuItem, Category, CURRENT_RESTAURANT, VariantPriceType, VariantSelectionType, MenuSectionHeader } from '../types';
 import TagInput from '../components/TagInput';
 import NutritionInput from '../components/NutritionInput';
+import { getMenuScope, menuOwnerOr, menuOwnerFields, menuScopeKey, menuPath } from '../lib/menuScope';
 import { supabase, isSupabaseConfigured } from '../supabase';
 
 interface VariantOptionForm {
@@ -91,7 +92,7 @@ const CreateItemPage: React.FC = () => {
   }, [id]);
 
   useEffect(() => {
-    if (!formData.category_id || !isSupabaseConfigured || !CURRENT_RESTAURANT?.id) {
+    if (!formData.category_id || !isSupabaseConfigured || !getMenuScope()) {
       setSectionHeaders([]);
       return;
     }
@@ -99,7 +100,7 @@ const CreateItemPage: React.FC = () => {
       let q = supabase
         .from('menu_section_headers')
         .select('*')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id)
+        .or(menuOwnerOr())
         .eq('category_id', formData.category_id);
       if (formData.subcategory_id) {
         q = q.eq('subcategory_id', formData.subcategory_id);
@@ -113,23 +114,23 @@ const CreateItemPage: React.FC = () => {
   }, [formData.category_id, formData.subcategory_id]);
 
   const fetchInitialData = async () => {
-    if (!isSupabaseConfigured || !CURRENT_RESTAURANT?.id) return;
+    if (!isSupabaseConfigured || !getMenuScope()) return;
     try {
       const { data: cats } = await supabase
         .from('categories')
         .select('*')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id)
+        .or(menuOwnerOr())
         .order('name');
       
       if (cats) setCategories(cats);
 
-      const savedTags = JSON.parse(localStorage.getItem(`splitme_tags_${CURRENT_RESTAURANT.id}`) || '["Vegetariano", "Sin Gluten", "Vegano", "Picante", "Chef Suggestion"]');
+      const savedTags = JSON.parse(localStorage.getItem(`splitme_tags_${menuScopeKey()}`) || '["Vegetariano", "Sin Gluten", "Vegano", "Picante", "Chef Suggestion"]');
       setGlobalTags(savedTags);
 
       const { data: templates } = await supabase
         .from('variant_templates')
         .select('id, name')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id)
+        .or(menuOwnerOr())
         .order('name');
       if (templates?.length) {
         const { data: groups } = await supabase
@@ -254,7 +255,7 @@ const CreateItemPage: React.FC = () => {
       }
     } catch (err) {
       console.error("Error al cargar producto:", err);
-      navigate('/menu');
+      navigate(menuPath('/menu'));
     } finally {
       setDataFetching(false);
     }
@@ -290,12 +291,12 @@ const CreateItemPage: React.FC = () => {
   };
 
   const addCustomTag = () => {
-    if (!CURRENT_RESTAURANT?.id) return;
+    if (!getMenuScope()) return;
     const val = newTagInput.trim();
     if (val && !globalTags.includes(val)) {
       const updatedTags = [...globalTags, val];
       setGlobalTags(updatedTags);
-      localStorage.setItem(`splitme_tags_${CURRENT_RESTAURANT.id}`, JSON.stringify(updatedTags));
+      localStorage.setItem(`splitme_tags_${menuScopeKey()}`, JSON.stringify(updatedTags));
       setNewTagInput('');
       const currentTags = Array.isArray(formData.dietary_tags) ? formData.dietary_tags : [];
       if (!currentTags.includes(val)) {
@@ -306,7 +307,7 @@ const CreateItemPage: React.FC = () => {
 
   const handleSaveAsTemplate = async () => {
     const name = templateNameInput.trim();
-    if (!name || !CURRENT_RESTAURANT?.id) return;
+    if (!name || !getMenuScope()) return;
     const valid = variantGroups.filter(g => g.name.trim() && g.options.some(o => (o.name ?? '').trim()));
     if (!valid.length) {
       alert('Agrega al menos un grupo con nombre y al menos una opción para guardar como plantilla.');
@@ -315,7 +316,7 @@ const CreateItemPage: React.FC = () => {
     setSavingTemplate(true);
     try {
       const { data: tpl, error: tplErr } = await supabase.from('variant_templates').insert({
-        restaurant_id: CURRENT_RESTAURANT.id,
+        ...menuOwnerFields(),
         name
       }).select('id').single();
       if (tplErr) throw tplErr;
@@ -384,7 +385,7 @@ const CreateItemPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isSupabaseConfigured || !CURRENT_RESTAURANT?.id) return;
+    if (!isSupabaseConfigured || !getMenuScope()) return;
 
     const newErrors: string[] = [];
     if (!formData.name.trim()) newErrors.push('name');
@@ -402,7 +403,7 @@ const CreateItemPage: React.FC = () => {
       if (selectedFile) {
         const fileExt = selectedFile.name.split('.').pop();
         const fileName = `${Date.now()}.${fileExt}`;
-        const filePath = `${CURRENT_RESTAURANT.id}/${fileName}`;
+        const filePath = `${menuScopeKey()}/${fileName}`;
         const { error: uploadError } = await supabase.storage.from('menu-items').upload(filePath, selectedFile);
         if (!uploadError) {
           const { data: urlData } = supabase.storage.from('menu-items').getPublicUrl(filePath);
@@ -411,7 +412,7 @@ const CreateItemPage: React.FC = () => {
       }
 
       const payload = {
-        restaurant_id: CURRENT_RESTAURANT.id,
+        ...menuOwnerFields(),
         category_id: formData.category_id || null,
         subcategory_id: formData.subcategory_id || null,
         section_id: (formData.section_id && String(formData.section_id).trim()) ? formData.section_id : null,
@@ -529,7 +530,7 @@ const CreateItemPage: React.FC = () => {
       if (isEditing) await fetchItemToEdit();
       setTimeout(() => {
         setSuccess(false);
-        if (!isEditing) navigate('/menu');
+        if (!isEditing) navigate(menuPath('/menu'));
       }, 1500);
       
     } catch (err: any) {
@@ -553,6 +554,16 @@ const CreateItemPage: React.FC = () => {
   const subCategories = categories.filter(c => c.parent_id === formData.category_id);
   const currentDietaryTags = Array.isArray(formData.dietary_tags) ? formData.dietary_tags : [];
 
+  const menuScopeActual = getMenuScope();
+  if (menuScopeActual && !menuScopeActual.canEditContent) {
+    return (
+      <div className="max-w-xl mx-auto py-24 text-center space-y-3">
+        <p className="text-xl font-black text-gray-900">El menú de este restaurante se administra a nivel restaurante</p>
+        <p className="text-sm text-gray-500">Los platos y las categorías se editan en el menú central. Desde Productos puedes ajustar la disponibilidad, el stock y, si el modo lo permite, el precio de este local.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-6xl mx-auto pb-20 space-y-12 animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -567,7 +578,7 @@ const CreateItemPage: React.FC = () => {
               if (formData.subcategory_id) {
                 params.set('subcategory', formData.subcategory_id);
               }
-              navigate(`/menu${params.toString() ? '?' + params.toString() : ''}`);
+              navigate(menuPath(`/menu${params.toString() ? '?' + params.toString() : ''}`));
             }} 
             className="p-3 bg-white border border-gray-100 rounded-2xl text-gray-400 hover:text-indigo-600 hover:shadow-md transition-all active:scale-90"
           >
@@ -624,7 +635,7 @@ const CreateItemPage: React.FC = () => {
               <span className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition-transform ${(formData as any).availability ?? formData.is_available ? 'translate-x-5' : 'translate-x-1'}`} />
             </button>
           </label>
-          <div className="flex items-center justify-between gap-4 p-3 rounded-2xl hover:bg-gray-50 transition-all">
+          {getMenuScope()?.kind !== 'chain' && <div className="flex items-center justify-between gap-4 p-3 rounded-2xl hover:bg-gray-50 transition-all">
             <div>
               <span className="text-sm font-bold text-gray-700 block">Cantidad en stock</span>
               <span className="text-xs text-gray-500">Vacío = sin control de stock. Si tiene valor, se resta 1 por venta y al llegar a 0 se pone no disponible.</span>
@@ -640,7 +651,7 @@ const CreateItemPage: React.FC = () => {
               }}
               className="w-24 px-3 py-2 text-sm font-bold border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500"
             />
-          </div>
+          </div>}
         </div>
       </section>
 

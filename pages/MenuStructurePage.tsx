@@ -5,6 +5,7 @@ import {
   AlertTriangle, GripVertical, Loader2
 } from 'lucide-react';
 import { Category, Restaurant } from '../types';
+import { getMenuScope, menuOwnerOr, menuOwnerFields, menuScopeKey, menuPath } from '../lib/menuScope';
 import { supabase, isSupabaseConfigured } from '../supabase';
 
 interface DeleteConfirmState {
@@ -43,7 +44,7 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
   });
 
   useEffect(() => {
-    if (isSupabaseConfigured && restaurant) {
+    if (isSupabaseConfigured && getMenuScope()) {
       fetchCategories();
     } else {
       setLoading(false);
@@ -52,7 +53,7 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
   }, [restaurant]);
 
   const fetchCategories = async () => {
-    if (!restaurant?.id) {
+    if (!getMenuScope()) {
       setLoading(false);
       return;
     }
@@ -62,7 +63,7 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
       const { data, error } = await supabase
         .from('categories')
         .select('*')
-        .eq('restaurant_id', restaurant.id)
+        .or(menuOwnerOr())
         .order('sort_order', { ascending: true });
       if (error) throw error;
       if (data) {
@@ -80,14 +81,14 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
   };
 
   const addCategory = async () => {
-    if (!newCategoryName.trim() || !restaurant?.id) return;
+    if (!newCategoryName.trim() || !getMenuScope()) return;
     setActionLoading(true);
     try {
       const maxOrder = Math.max(0, ...categories.filter(c => !c.parent_id).map(c => c.sort_order || 0));
       const { data, error } = await supabase
         .from('categories')
         .insert([{
-          restaurant_id: restaurant.id,
+          ...menuOwnerFields(),
           name: newCategoryName.trim(),
           description: newCategoryDescription.trim() || null,
           parent_id: null,
@@ -107,7 +108,7 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
   };
 
   const addSubCategory = async () => {
-    if (!newSubCategoryName.trim() || !selectedCategoryId || !restaurant?.id) return;
+    if (!newSubCategoryName.trim() || !selectedCategoryId || !getMenuScope()) return;
     setActionLoading(true);
     try {
       const sibs = categories.filter(c => c.parent_id === selectedCategoryId);
@@ -115,7 +116,7 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
       const { error } = await supabase
         .from('categories')
         .insert([{
-          restaurant_id: restaurant.id,
+          ...menuOwnerFields(),
           name: newSubCategoryName.trim(),
           description: newSubCategoryDescription.trim() || null,
           parent_id: selectedCategoryId,
@@ -133,14 +134,14 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
   };
 
   const updateCategory = async (id: string) => {
-    if (!editingName.trim() || !restaurant?.id) return;
+    if (!editingName.trim() || !getMenuScope()) return;
     setActionLoading(true);
     try {
       const { error } = await supabase
         .from('categories')
         .update({ name: editingName.trim(), description: editingDescription.trim() || null })
         .eq('id', id)
-        .eq('restaurant_id', restaurant.id);
+        .or(menuOwnerOr());
       if (error) throw error;
       setEditingCategoryId(null);
       setEditingName('');
@@ -169,7 +170,7 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
   const handleDropOnCategoriesArea = async (e: React.DragEvent, targetCategoryId: string | null) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!draggingId || !restaurant?.id) { handleDragEnd(); return; }
+    if (!draggingId || !getMenuScope()) { handleDragEnd(); return; }
     const dragged = getDraggedItem();
     if (!dragged) { handleDragEnd(); return; }
 
@@ -185,7 +186,7 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
           .from('categories')
           .update({ parent_id: newParentId, sort_order: maxOrder + 1 })
           .eq('id', dragged.id)
-          .eq('restaurant_id', restaurant.id);
+          .or(menuOwnerOr());
         if (error) throw error;
         const menuUpdate: { category_id: string | null; subcategory_id?: string | null } = newParentId
           ? { category_id: newParentId }
@@ -194,7 +195,7 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
           .from('menu_items')
           .update(menuUpdate)
           .eq('subcategory_id', dragged.id)
-          .eq('restaurant_id', restaurant.id);
+          .or(menuOwnerOr());
         if (menuErr) throw menuErr;
         await fetchCategories();
         if (!targetCategoryId && selectedCategoryId === dragged.parent_id) setSelectedCategoryId(null);
@@ -216,7 +217,7 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
       setCategories([...otherCategories, ...itemsWithNewOrder].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
       setActionLoading(true);
       try {
-        const { error } = await supabase.from('categories').upsert(itemsWithNewOrder.map(item => ({ id: item.id, restaurant_id: restaurant.id, name: item.name, description: (item as any).description ?? null, parent_id: null, sort_order: item.sort_order })));
+        const { error } = await supabase.from('categories').upsert(itemsWithNewOrder.map(item => ({ id: item.id, ...menuOwnerFields(), name: item.name, description: (item as any).description ?? null, parent_id: null, sort_order: item.sort_order })));
         if (error) throw error;
       } catch (err: any) {
         alert("Error al guardar el orden.");
@@ -231,7 +232,7 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
   const handleDropOnSubcategoriesArea = async (e: React.DragEvent, targetSubId: string | null) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!draggingId || !restaurant?.id || !selectedCategoryId) { handleDragEnd(); return; }
+    if (!draggingId || !getMenuScope() || !selectedCategoryId) { handleDragEnd(); return; }
     const dragged = getDraggedItem();
     if (!dragged) { handleDragEnd(); return; }
 
@@ -250,13 +251,13 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
           .from('categories')
           .update({ parent_id: selectedCategoryId, sort_order: maxOrder + 1 })
           .eq('id', dragged.id)
-          .eq('restaurant_id', restaurant.id);
+          .or(menuOwnerOr());
         if (error) throw error;
         const { error: menuErr } = await supabase
           .from('menu_items')
           .update({ category_id: selectedCategoryId, subcategory_id: dragged.id })
           .eq('category_id', dragged.id)
-          .eq('restaurant_id', restaurant.id);
+          .or(menuOwnerOr());
         if (menuErr) throw menuErr;
         await fetchCategories();
       } catch (err: any) {
@@ -277,7 +278,7 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
       setCategories([...otherCategories, ...itemsWithNewOrder].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
       setActionLoading(true);
       try {
-        const { error } = await supabase.from('categories').upsert(itemsWithNewOrder.map(item => ({ id: item.id, restaurant_id: restaurant.id, name: item.name, description: (item as any).description ?? null, parent_id: selectedCategoryId, sort_order: item.sort_order })));
+        const { error } = await supabase.from('categories').upsert(itemsWithNewOrder.map(item => ({ id: item.id, ...menuOwnerFields(), name: item.name, description: (item as any).description ?? null, parent_id: selectedCategoryId, sort_order: item.sort_order })));
         if (error) throw error;
       } catch (err: any) {
         alert("Error al guardar el orden.");
@@ -290,10 +291,10 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
   };
 
   const executeDelete = async () => {
-    if (!deleteConfirm.id || !restaurant?.id) return;
+    if (!deleteConfirm.id || !getMenuScope()) return;
     setActionLoading(true);
     try {
-      const { error } = await supabase.from('categories').delete().eq('id', deleteConfirm.id).eq('restaurant_id', restaurant.id);
+      const { error } = await supabase.from('categories').delete().eq('id', deleteConfirm.id).or(menuOwnerOr());
       if (error) throw error;
       if (deleteConfirm.type === 'category' && selectedCategoryId === deleteConfirm.id) setSelectedCategoryId(null);
       setDeleteConfirm({ show: false, id: null, name: '', type: 'category' });
@@ -327,6 +328,16 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
     );
   }
 
+  const menuScopeActual = getMenuScope();
+  if (menuScopeActual && !menuScopeActual.canEditContent) {
+    return (
+      <div className="max-w-xl mx-auto py-24 text-center space-y-3">
+        <p className="text-xl font-black text-gray-900">El menú de este restaurante se administra a nivel restaurante</p>
+        <p className="text-sm text-gray-500">Los platos y las categorías se editan en el menú central. Desde Productos puedes ajustar la disponibilidad, el stock y, si el modo lo permite, el precio de este local.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-500 pb-20">
       {deleteConfirm.show && (
@@ -350,7 +361,7 @@ const MenuStructurePage: React.FC<MenuStructurePageProps> = ({ restaurant }) => 
       <div>
         <h1 className="text-3xl font-black text-gray-900 tracking-tight">Estructura menú</h1>
         <p className="text-gray-500 mt-1 flex items-center gap-2">
-          Categorías y subcategorías de <strong className="text-indigo-600">{restaurant?.name || 'Cargando...'}</strong>
+          Categorías y subcategorías de <strong className="text-indigo-600">{getMenuScope()?.kind === 'chain' ? 'este restaurante (menú central)' : (restaurant?.name || 'Cargando...')}</strong>
         </p>
       </div>
 
