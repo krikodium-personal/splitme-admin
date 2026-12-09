@@ -6,6 +6,7 @@ import {
   Timer, AlertCircle, Loader2, ChevronDown, ChevronUp, BellRing, X,
   Maximize2, Minimize2, Archive, CheckCircle, Copy, Trash2, Calendar, Users
 } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../supabase';
 import { CURRENT_RESTAURANT } from '../types';
@@ -372,7 +373,8 @@ const OrderGroupCard: React.FC<{
   isClosed?: boolean
 }> = ({ order, onCloseMesa, onUpdateBatchStatus, onRemoveOrderItem, onMarkGuestAsPaid, onMarkChargeAsPaid, markingGuestAsPaid, forceExpanded = false, isClosed: propIsClosed = false }) => {
   // Inicializamos colapsado por defecto, a menos que se fuerce la expansión
-  const [isCollapsed, setIsCollapsed] = useState(!forceExpanded);
+  // El detalle se abre en un modal solo cuando el usuario lo pide (un pedido nuevo no debe interrumpirlo)
+  const [isCollapsed, setIsCollapsed] = useState(true);
   const [copiedPaymentId, setCopiedPaymentId] = useState<string | null>(null);
   const [isClosingMesa, setIsClosingMesa] = useState(false);
   // Filtrar lotes: excluir CREADO = "por enviar a cocina" (seleccionados pero NO ordenados aún)
@@ -496,14 +498,15 @@ const OrderGroupCard: React.FC<{
   // Para el mensaje y el botón, usamos estas variables
   const isOrderClosed = order.status === 'CERRADO';
 
-  // Sincronizar con forceExpanded cuando cambie externamente (nuevo pedido)
+  // Cerrar el modal con Escape
   useEffect(() => {
-    if (forceExpanded) {
-      setIsCollapsed(false);
-    }
-  }, [forceExpanded]);
+    if (isCollapsed) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsCollapsed(true); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isCollapsed]);
 
-  return (
+  const card = (
     <div className={`bg-white rounded-[2.5rem] border border-gray-100 shadow-md overflow-hidden flex flex-col transition-all duration-500 ease-in-out h-fit animate-in fade-in slide-in-from-bottom-4 min-w-0 w-full ${isCollapsed ? 'max-w-full' : ''}`}>
       <div 
         className={`p-6 cursor-pointer transition-colors duration-300 ${isCollapsed ? 'bg-slate-50/50' : 'border-b border-gray-50 bg-gray-50/30'}`}
@@ -528,7 +531,7 @@ const OrderGroupCard: React.FC<{
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-lg font-black text-slate-900 tracking-tight leading-none whitespace-nowrap">Mesa {order.tables?.table_number}</h3>
-                {isCollapsed && (
+                {(
                   <>
                     <span title="Total de la mesa" className="px-3 py-0.5 whitespace-nowrap bg-white text-gray-700 border border-gray-200 rounded-full text-xs font-medium tracking-tighter animate-in zoom-in-95">
                       Total ${orderTotal.toLocaleString('es-CL')}
@@ -613,7 +616,7 @@ const OrderGroupCard: React.FC<{
       </div>
 
       <div className={`transition-all duration-500 ease-in-out overflow-hidden ${isCollapsed ? 'max-h-0' : 'max-h-[1200px]'}`}>
-        <div className="flex-1 p-6 overflow-y-auto custom-scrollbar bg-white max-h-[500px]">
+        <div className="flex-1 p-6 overflow-y-auto custom-scrollbar bg-white max-h-[55vh]">
           {batches.length > 0 ? (
             displayBatches.map(({ batch, idx }: { batch: any; idx: number }) => (
               <BatchCard 
@@ -854,6 +857,30 @@ const OrderGroupCard: React.FC<{
         </div>
       </div>
     </div>
+  );
+
+  if (isCollapsed) return card;
+
+  // Detalle en modal: fondo oscurecido y desenfocado; se cierra con Escape, con el botón o al hacer clic afuera
+  const host = document.querySelector('.gskin') ?? document.body;
+  return (
+    <>
+      <div className="h-[184px]" aria-hidden="true" />
+      {createPortal(
+        <div
+          className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto p-4 md:p-10 bg-black/60 backdrop-blur-md animate-in fade-in duration-200"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Detalle de la mesa ${order.tables?.table_number ?? ''}`}
+          onClick={() => setIsCollapsed(true)}
+        >
+          <div className="w-full max-w-3xl my-auto" onClick={e => e.stopPropagation()}>
+            {card}
+          </div>
+        </div>,
+        host
+      )}
+    </>
   );
 };
 
