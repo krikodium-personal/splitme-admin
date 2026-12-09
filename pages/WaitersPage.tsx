@@ -207,11 +207,13 @@ const WaitersPage: React.FC = () => {
   };
 
   const handleCreateWaiterAuth = async (waiterId: string, email: string, password: string): Promise<boolean> => {
+    const { data: { session } } = await supabase.auth.getSession();
     const res = await fetch(`${SUPABASE_URL}/functions/v1/create-waiter-auth`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Authorization': `Bearer ${session?.access_token ?? ''}`,
+        'apikey': SUPABASE_ANON_KEY,
       },
       body: JSON.stringify({ waiter_id: waiterId, email, password }),
     });

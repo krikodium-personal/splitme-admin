@@ -3,8 +3,12 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -12,39 +16,37 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Solo un administrador autenticado del local del mesero (o super admin) puede crear o cambiar credenciales
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const { data: { user: caller } } = token ? await supabase.auth.getUser(token) : { data: { user: null } };
+    if (!caller) return json({ error: "No autorizado" }, 401);
+
     const { waiter_id, email, password } = await req.json();
-    if (!waiter_id || !email) {
-      return new Response(
-        JSON.stringify({ error: "waiter_id y email son requeridos" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-    if (!password || password.length < 6) {
-      return new Response(
-        JSON.stringify({ error: "password es requerido (mín. 6 caracteres)" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
+    if (!waiter_id || !email) return json({ error: "waiter_id y email son requeridos" }, 400);
+    if (!password || password.length < 6) return json({ error: "password es requerido (mín. 6 caracteres)" }, 400);
 
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });
-
-    const { data: waiterRow } = await supabase.from("waiters").select("user_id").eq("id", waiter_id).single();
-
-    if (waiterRow?.user_id) {
-      const { error: updateAuthError } = await supabase.auth.admin.updateUserById(waiterRow.user_id, { password });
-      if (updateAuthError) {
-        return new Response(
-          JSON.stringify({ error: updateAuthError.message }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+    const { data: target } = await supabase.from("waiters").select("restaurant_id, user_id").eq("id", waiter_id).single();
+    const { data: profile } = await supabase.from("profiles").select("role, restaurant_id, chain_id").eq("id", caller.id).single();
+    let allowed = profile?.role === "super_admin";
+    if (!allowed && target?.restaurant_id && profile?.role === "restaurant_admin") {
+      if (profile.restaurant_id === target.restaurant_id) allowed = true;
+      else if (profile.chain_id) {
+        const { data: rest } = await supabase.from("restaurants").select("chain_id").eq("id", target.restaurant_id).single();
+        allowed = rest?.chain_id === profile.chain_id;
       }
+    }
+    if (!allowed) return json({ error: "Sin permiso para este mesero" }, 403);
+
+    if (target?.user_id) {
+      const { error: updateAuthError } = await supabase.auth.admin.updateUserById(target.user_id, { password });
+      if (updateAuthError) return json({ error: updateAuthError.message }, 400);
       const { error: updateEmailError } = await supabase.from("waiters").update({ email: email.trim() }).eq("id", waiter_id);
-      if (updateEmailError) {
-        return new Response(JSON.stringify({ error: updateEmailError.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      }
-      return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      if (updateEmailError) return json({ error: updateEmailError.message }, 500);
+      return json({ success: true });
     }
 
     const { data: authUser, error: authError } = await supabase.auth.admin.createUser({
@@ -52,34 +54,16 @@ Deno.serve(async (req) => {
       password,
       email_confirm: true,
     });
-
-    if (authError) {
-      return new Response(
-        JSON.stringify({ error: authError.message }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
+    if (authError) return json({ error: authError.message }, 400);
 
     const { error: updateError } = await supabase
       .from("waiters")
       .update({ user_id: authUser.user.id, email: email.trim() })
       .eq("id", waiter_id);
+    if (updateError) return json({ error: "Usuario creado pero falló al vincular: " + updateError.message }, 500);
 
-    if (updateError) {
-      return new Response(
-        JSON.stringify({ error: "Usuario creado pero falló al vincular: " + updateError.message }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    return new Response(
-      JSON.stringify({ success: true, user_id: authUser.user.id }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return json({ success: true, user_id: authUser.user.id });
   } catch (err) {
-    return new Response(
-      JSON.stringify({ error: err?.message || "Error desconocido" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return json({ error: (err as Error)?.message || "Error desconocido" }, 500);
   }
 });
