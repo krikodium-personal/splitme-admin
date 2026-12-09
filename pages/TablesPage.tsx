@@ -296,7 +296,7 @@ const TablesPage: React.FC = () => {
 
   const getTableUrl = (tableNumber: string) => {
     // URL de producción final para la app de comensales
-    const baseUrl = "https://splitme.krikorian.ar/guest";
+    const baseUrl = "https://comer.gustati.app/guest";
     const accessCode = CURRENT_RESTAURANT?.access_code || CURRENT_RESTAURANT?.id;
     return `${baseUrl}/?res=${accessCode}&table=${tableNumber}`;
   };
@@ -346,7 +346,7 @@ const TablesPage: React.FC = () => {
                     ¿Tienes problemas para escanear el QR?
                   </p>
                   <p className="text-xs text-gray-600 font-medium">
-                    Ingresa manualmente a tu mesa desde <span className="font-black text-indigo-600">www.splitme.com</span>
+                    Ingresa manualmente a tu mesa desde <span className="font-black text-indigo-600">comer.gustati.app</span>
                   </p>
                   <div className="bg-gray-50 rounded-xl p-4 space-y-2 mt-4">
                     <div className="flex items-center justify-between">
