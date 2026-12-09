@@ -2,14 +2,14 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabase';
-import { Store, Plus, Search, MapPin, ExternalLink, Loader2, Globe, ShieldCheck, AlertTriangle, Key } from 'lucide-react';
-import { Restaurant } from '../types';
+import { Store, Plus, Search, MapPin, ExternalLink, Loader2, Globe, ShieldCheck, AlertTriangle, Key, List } from 'lucide-react';
+import { Chain, MENU_MODES } from '../types';
 import NewRestaurantModal from '../components/NewRestaurantModal';
 import PlatformFeePanel from '../components/PlatformFeePanel';
 
 const SuperAdminPage: React.FC = () => {
   const navigate = useNavigate();
-  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const [restaurants, setRestaurants] = useState<(Chain & { locales: { id: string }[] })[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -24,14 +24,14 @@ const SuperAdminPage: React.FC = () => {
     setError(null);
     try {
       const { data, error: fetchError } = await supabase
-        .from('restaurants')
-        .select('*')
+        .from('chains')
+        .select('id, name, logo_url, menu_mode, locales:restaurants(id)')
         .order('name');
       
       if (fetchError) throw fetchError;
-      if (data) setRestaurants(data);
+      if (data) setRestaurants(data as any);
     } catch (err: any) {
-      setError(err.message || "No se pudieron cargar los locales.");
+      setError(err.message || "No se pudieron cargar los restaurantes.");
     } finally {
       setLoading(false);
     }
@@ -40,7 +40,7 @@ const SuperAdminPage: React.FC = () => {
   const handleOpenNew = () => setShowModal(true);
 
   const handleCardClick = (id: string) => {
-    navigate(`/super-admin/restaurant/${id}`);
+    navigate(`/super-admin/chain/${id}`);
   };
 
   const filteredRestaurants = restaurants.filter(r => 
@@ -88,7 +88,8 @@ const SuperAdminPage: React.FC = () => {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {[
-          { label: 'Total Locales', value: restaurants.length, icon: Store, color: 'text-indigo-600', bg: 'bg-indigo-50' },
+          { label: 'Restaurantes', value: restaurants.length, icon: Store, color: 'text-indigo-600', bg: 'bg-indigo-50' },
+          { label: 'Locales', value: restaurants.reduce((n, r) => n + r.locales.length, 0), icon: MapPin, color: 'text-indigo-600', bg: 'bg-indigo-50' },
           { label: 'Plataforma', value: 'v1.4.2', icon: ShieldCheck, color: 'text-emerald-600', bg: 'bg-emerald-50' },
         ].map((stat, i) => (
           <div key={i} className="bg-white p-6 rounded-[2.5rem] border border-gray-100 shadow-sm flex items-center gap-5">
@@ -107,7 +108,7 @@ const SuperAdminPage: React.FC = () => {
         restaurantId={null}
         editable
         title="Tramos globales de comisión"
-        subtitle="Defaults para todos los locales. Se pueden personalizar por restaurante en su ficha. Liquidación aparte; no se descuenta en MP."
+        subtitle="Defaults para todos los locales. Se pueden personalizar por local en su ficha. Liquidación aparte; no se descuenta en MP."
       />
 
       {error && (
@@ -142,33 +143,23 @@ const SuperAdminPage: React.FC = () => {
                   )}
                 </div>
                 <div className="flex flex-col items-end gap-1">
-                   <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${
-                     rest.plan === 'Enterprise' ? 'bg-purple-100 text-purple-700' : 
-                     rest.plan === 'Premium' ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-600'
-                   }`}>
-                    {rest.plan}
+                   <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-gray-100 text-gray-600">
+                    {rest.locales.length} {rest.locales.length === 1 ? 'local' : 'locales'}
                    </span>
-                   <div className="bg-indigo-50 text-indigo-600 p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-all">
-                      <Key size={12} />
-                   </div>
                 </div>
               </div>
               
               <div className="flex-1">
                 <h3 className="text-xl font-black text-gray-900 mb-1 group-hover:text-indigo-600 transition-colors leading-tight">{rest.name}</h3>
-                <div className="flex items-center gap-2 text-gray-400 text-[10px] font-black uppercase tracking-widest mb-1">
-                  <MapPin size={10} className="shrink-0" />
-                  <span className="truncate">{rest.address}</span>
-                </div>
                 <div className="flex items-center gap-2 text-indigo-600/60 text-[10px] font-black uppercase tracking-widest mb-6">
-                  <Key size={10} className="shrink-0" />
-                  <span>Código: {rest.access_code || '---'}</span>
+                  <List size={10} className="shrink-0" />
+                  <span className="truncate">{MENU_MODES.find(m => m.value === rest.menu_mode)?.title}</span>
                 </div>
               </div>
 
               <div className="space-y-3">
                 <button className="w-full bg-gray-50 text-gray-900 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all flex items-center justify-center gap-2 group/btn shadow-sm">
-                  Administrar Local <ExternalLink size={14} className="group-hover/btn:translate-x-1 group-hover/btn:-translate-y-1 transition-transform" />
+                  Ver locales <ExternalLink size={14} className="group-hover/btn:translate-x-1 group-hover/btn:-translate-y-1 transition-transform" />
                 </button>
               </div>
             </div>
@@ -177,7 +168,7 @@ const SuperAdminPage: React.FC = () => {
       ) : (
         <div className="py-32 text-center bg-white rounded-[3rem] border-2 border-dashed border-gray-100">
            <Store size={48} className="mx-auto text-gray-200 mb-4" />
-           <p className="text-gray-400 font-bold">No se encontraron locales.</p>
+           <p className="text-gray-400 font-bold">No se encontraron restaurantes.</p>
         </div>
       )}
     </div>

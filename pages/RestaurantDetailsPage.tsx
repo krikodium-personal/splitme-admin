@@ -238,7 +238,7 @@ const RestaurantDetailsPage: React.FC = () => {
       {/* Cabecera */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-6">
-          <button onClick={() => navigate('/super-admin')} className="p-4 bg-white border border-gray-100 rounded-2xl text-gray-400 hover:text-indigo-600 hover:shadow-lg transition-all">
+          <button onClick={() => navigate(restaurant?.chain_id ? `/super-admin/chain/${restaurant.chain_id}` : '/super-admin')} className="p-4 bg-white border border-gray-100 rounded-2xl text-gray-400 hover:text-indigo-600 hover:shadow-lg transition-all">
             <ArrowLeft size={20} />
           </button>
           <div>

@@ -6,7 +6,25 @@ export interface Restaurant {
   address?: string;
   access_code?: string;
   plan: 'Basic' | 'Premium' | 'Enterprise';
+  chain_id?: string | null;
+  chains?: { name: string } | null;
 }
+
+// Restaurante (cadena): agrupa uno o más locales. Cada fila de "restaurants" en la base es un LOCAL.
+export type MenuMode = 'shared' | 'shared_local_prices' | 'per_local';
+
+export interface Chain {
+  id: string;
+  name: string;
+  logo_url?: string | null;
+  menu_mode: MenuMode;
+}
+
+export const MENU_MODES: { value: MenuMode; title: string; description: string }[] = [
+  { value: 'shared', title: 'Un solo menú, mismos precios', description: 'Todos los locales usan el mismo menú y los mismos precios. Cada local puede apagar un plato y lleva su propio stock.' },
+  { value: 'shared_local_prices', title: 'Mismo menú, precio propio por local', description: 'El menú se arma una sola vez, pero cada local puede cambiar el precio de un plato. Cada local lleva su propio stock.' },
+  { value: 'per_local', title: 'Menú propio en cada local', description: 'Cada local arma su propio menú, con sus propios platos y precios.' },
+];
 
 export type UserRole = 'super_admin' | 'restaurant_admin';
 

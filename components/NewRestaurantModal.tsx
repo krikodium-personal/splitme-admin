@@ -9,9 +9,12 @@ interface NewRestaurantModalProps {
   onClose: () => void;
   onSuccess: () => void;
   initialData?: Restaurant | null;
+  /** Si se indica, se crea un local dentro de ese restaurante (cadena). Sin esto se crea un restaurante nuevo con su primer local. */
+  chainId?: string;
 }
 
-const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose, onSuccess, initialData }) => {
+const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose, onSuccess, initialData, chainId }) => {
+  const esLocal = !!chainId;
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -87,7 +90,8 @@ const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose
       const payload = { 
         name: name.trim(),
         address: address.trim(),
-        logo_url: finalLogoUrl
+        logo_url: finalLogoUrl,
+        ...(chainId && !initialData?.id ? { chain_id: chainId } : {})
       };
 
       if (initialData?.id) {
@@ -121,7 +125,7 @@ const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose
               {initialData ? <Edit3 size={20} /> : <Store size={20} />}
             </div>
             <h2 className="text-2xl font-black text-gray-900 tracking-tight">
-              {initialData ? 'Editar Restaurante' : 'Nuevo Restaurante'}
+              {initialData ? 'Editar Local' : (esLocal ? 'Nuevo Local' : 'Nuevo Restaurante')}
             </h2>
           </div>
           <button onClick={onClose} className="p-2 text-gray-400 hover:text-gray-900"><X size={24} /></button>
@@ -149,7 +153,7 @@ const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose
 
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black uppercase text-gray-400 tracking-widest ml-1">Nombre Comercial</label>
+              <label className="text-[10px] font-black uppercase text-gray-400 tracking-widest ml-1">{esLocal ? 'Nombre del local' : 'Nombre comercial'}</label>
               <div className="relative">
                 <Store size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input required type="text" className="w-full bg-gray-50 border-2 border-transparent rounded-2xl py-4 pl-12 pr-4 text-gray-900 font-bold outline-none focus:ring-2 focus:ring-indigo-500 transition-all" placeholder="Nombre" value={name} onChange={(e) => setName(e.target.value)} />
@@ -175,7 +179,7 @@ const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose
           {!initialData && (
             <div className="bg-indigo-50/50 p-4 rounded-2xl border border-indigo-100 flex gap-3">
               <Info size={18} className="text-indigo-600 shrink-0 mt-0.5" />
-              <p className="text-[10px] text-indigo-700 font-medium">El <strong>access_code</strong> se generará automáticamente tras guardar.</p>
+              <p className="text-[10px] text-indigo-700 font-medium">{esLocal ? 'El código de acceso del local' : 'Se crea el restaurante con su primer local. El código de acceso'} se generará automáticamente tras guardar.</p>
             </div>
           )}
 
@@ -185,7 +189,7 @@ const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose
             <button type="button" onClick={onClose} disabled={loading} className="flex-1 py-4 rounded-2xl font-bold text-gray-500 bg-gray-100 hover:bg-gray-200 transition-all">Cancelar</button>
             <button type="submit" disabled={loading} className="flex-[2] py-4 rounded-2xl font-black text-white bg-indigo-600 shadow-xl shadow-indigo-100 hover:bg-indigo-700 disabled:opacity-50 flex items-center justify-center gap-2 active:scale-95">
               {loading ? <Loader2 size={20} className="animate-spin" /> : <CheckCircle2 size={20} />}
-              <span>{loading ? 'Procesando...' : (initialData ? 'Guardar Cambios' : 'Crear Restaurante')}</span>
+              <span>{loading ? 'Procesando...' : (initialData ? 'Guardar Cambios' : (esLocal ? 'Crear Local' : 'Crear Restaurante'))}</span>
             </button>
           </div>
         </form>

@@ -15,6 +15,7 @@ import WaitersPage from './pages/WaitersPage';
 import TablesPage from './pages/TablesPage';
 import LoginPage from './pages/LoginPage';
 import SuperAdminPage from './pages/SuperAdminPage';
+import ChainDetailsPage from './pages/ChainDetailsPage';
 import RestaurantDetailsPage from './pages/RestaurantDetailsPage';
 import RestaurantUsersPage from './pages/RestaurantUsersPage';
 import DashboardPage from './pages/DashboardPage';
@@ -113,7 +114,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
 
   useEffect(() => {
     if (managedId) {
-      supabase.from('restaurants').select('*').eq('id', managedId).single()
+      supabase.from('restaurants').select('*, chains(name)').eq('id', managedId).single()
         .then(({ data }) => {
           if (data) setGlobalRestaurant(data as unknown as Restaurant);
           setSelectedRestaurant(data || null);
@@ -406,7 +407,10 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
             <div className="px-4 py-2 mt-4 text-xs font-black text-gray-400 uppercase tracking-widest truncate">
               {selectedRestaurant?.name || 'Cargando...'}
             </div>
-            <SidebarLink to={`/super-admin/restaurant/${managedId}`} icon={Store} label="Datos del restaurante" onMobileClick={close} />
+            {selectedRestaurant?.chain_id && (
+              <SidebarLink to={`/super-admin/chain/${selectedRestaurant.chain_id}`} icon={Globe} label={`Locales de ${selectedRestaurant.chains?.name || 'restaurante'}`} onMobileClick={close} />
+            )}
+            <SidebarLink to={`/super-admin/restaurant/${managedId}`} icon={Store} label="Datos del local" onMobileClick={close} />
             <SidebarLink to={`/super-admin/restaurant/${managedId}/users`} icon={Users} label="Usuarios" onMobileClick={close} />
             <div className="px-4 pt-4 pb-1 text-[10px] font-black text-gray-300 uppercase tracking-widest">Administración</div>
             {restaurantNav(close)}
@@ -683,6 +687,7 @@ const App: React.FC = () => {
                 {profile.role === 'super_admin' ? (
                   <>
                     <Route path="/super-admin" element={<SuperAdminPage />} />
+                    <Route path="/super-admin/chain/:chainId" element={<ChainDetailsPage />} />
                     <Route path="/super-admin/restaurant/:id" element={<RestaurantDetailsPage />} />
                     <Route path="/super-admin/restaurant/:id/users" element={<RestaurantUsersPage />} />
                     {/* Pantallas de administración del restaurante que el super admin está administrando */}
