@@ -199,14 +199,16 @@ const BatchCard: React.FC<{
               if (m?.[1]) removedArr = m[1].split(',').map((s: string) => s.trim()).filter(Boolean);
             }
 
+            const isCancelled = item.status === 'cancelado';
+            const cancel = item._cancel;
             return (
-              <div key={item.id} className="flex justify-between items-start py-2 border-b border-slate-50 last:border-0">
+              <div key={item.id} className={`flex justify-between items-start py-2 border-b border-slate-50 last:border-0 ${isCancelled ? 'opacity-80' : ''}`}>
                 <div className="flex gap-3 flex-1">
                   <span className="text-xs font-black text-indigo-700 bg-indigo-50 w-6 h-6 rounded-lg flex items-center justify-center border border-indigo-100">
                     {item.quantity}
                   </span>
                   <div className="flex-1">
-                    <p className="text-sm font-bold text-slate-800 leading-tight">
+                    <p className={`text-sm font-bold leading-tight ${isCancelled ? 'text-slate-400 line-through decoration-red-500 decoration-2' : 'text-slate-800'}`}>
                       {itemName}
                       {item._variantReplace?.map((v: string) => (
                         <span key={v} className="text-slate-800 font-black uppercase ml-1">· {v}</span>
@@ -253,10 +255,23 @@ const BatchCard: React.FC<{
                         <MessageSquare size={10} /> {item.notes}
                       </div>
                     )}
+                    {isCancelled && (
+                      <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2">
+                        <p className="text-[10px] font-black uppercase tracking-widest text-red-600">Cancelado</p>
+                        <p className="text-xs text-red-900 leading-snug mt-0.5">
+                          {cancel
+                            ? (cancel.reason_code === 'otro' ? cancel.reason_text : REMOVAL_REASONS.find(r => r.code === cancel.reason_code)?.label ?? cancel.reason_code)
+                            : 'Cancelado por el local'}
+                        </p>
+                        <p className="text-[11px] font-bold text-red-700 mt-0.5">
+                          Descontado del total: −${Number(cancel?.amount ?? subtotal).toLocaleString('es-CL')}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 ml-3">
-                  {batch.status === 'ENVIADO' && !isArchived && onRemoveOrderItem && (
+                  {batch.status === 'ENVIADO' && !isArchived && !isCancelled && onRemoveOrderItem && (
                     <button
                       type="button"
                       onClick={(e) => {
@@ -271,7 +286,7 @@ const BatchCard: React.FC<{
                       <Trash2 size={16} />
                     </button>
                   )}
-                  <div className="text-right">
+                  <div className={`text-right ${isCancelled ? 'line-through decoration-red-500 opacity-60' : ''}`}>
                     {item.quantity === 1 ? (
                       <span className="text-sm font-black text-indigo-600">
                         ${Number(unitPrice).toLocaleString('es-CL')}
@@ -486,6 +501,7 @@ const OrderGroupCard: React.FC<{
   const servedGross = allBatches
     .filter((b: any) => b.status === 'SERVIDO')
     .flatMap((b: any) => b.order_items || [])
+    .filter((it: any) => it.status !== 'cancelado')
     .reduce((sum: number, it: any) => sum + (Number(it.unit_price) || 0) * (Number(it.quantity) || 1), 0);
   const servedPayable = Math.min(totalAmount, Math.round(servedGross * (1 - (Number(order.discount_percent) || 0) / 100)));
   const unservedAmount = Math.max(0, totalAmount - servedPayable);
@@ -1452,6 +1468,18 @@ const OrdersPage: React.FC = () => {
         }
       }
 
+      // Cancelaciones del local: se adjuntan a cada producto cancelado para mostrar el motivo y el descuento
+      const cancelByItem: Record<string, any> = {};
+      if (ordersData.length > 0) {
+        const { data: cancels } = await (supabase as any)
+          .from('order_item_removals')
+          .select('order_item_id, reason_code, reason_text, amount, created_at')
+          .in('order_id', ordersData.map(o => o.id))
+          .not('order_item_id', 'is', null);
+        (cancels || []).forEach((c: any) => { cancelByItem[c.order_item_id] = c; });
+      }
+      itemsData = itemsData.map(it => it.status === 'cancelado' ? { ...it, _cancel: cancelByItem[it.id] } : it);
+
       const processedOrders = ordersData.map(order => {
         // Obtener guests y payments para esta orden (antes de orderBatches para usarlos ahí)
         const orderGuests = guestsData.filter(guest => guest.order_id === order.id);
@@ -1581,14 +1609,15 @@ const OrdersPage: React.FC = () => {
         .eq('id', orderItemId)
         .maybeSingle();
 
-      const { error } = await supabase
+      // El producto no se borra: queda en el pedido como «cancelado» y deja de sumar al total
+      const { error } = await (supabase as any)
         .from('order_items')
-        .delete()
+        .update({ status: 'cancelado' })
         .eq('id', orderItemId);
 
       if (error) {
-        console.error('Error al quitar item:', error);
-        alert('Error al quitar el producto del pedido: ' + error.message);
+        console.error('Error al cancelar item:', error);
+        alert('Error al cancelar el producto del pedido: ' + error.message);
         return;
       }
 
@@ -1600,6 +1629,7 @@ const OrdersPage: React.FC = () => {
         const mesa = tb?.table_number != null ? Number(tb.table_number) : null;
         const { error: remErr } = await (supabase as any).from('order_item_removals').insert({
           order_id: item.order_id,
+          order_item_id: orderItemId,
           restaurant_id: ord?.restaurant_id ?? null,
           table_number: mesa,
           batch_id: item.batch_id ?? null,

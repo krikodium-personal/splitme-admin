@@ -155,7 +155,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
     setAlerts(prev => { const n = new Set(prev); n.delete(tableId); return n; });
     setDetailTable(tableId); setDetail(null); setDetailLoading(true);
     const { data } = await supabase.from('orders')
-      .select('id, status, total_amount, order_batches(id, batch_number, status, created_at, order_items(id, quantity, unit_price, price, notes, guest_name, menu_items(name)))')
+      .select('id, status, total_amount, order_batches(id, batch_number, status, created_at, order_items(id, status, quantity, unit_price, price, notes, guest_name, menu_items(name)))')
       .eq('restaurant_id', restaurantId).eq('table_id', tableId).in('status', ['ABIERTO', 'SOLICITADO']);
     setDetail((data as any[]) ?? []);
     setDetailLoading(false);
@@ -462,9 +462,9 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
                         </div>
                         <ul className="divide-y divide-gray-100">
                           {(b.order_items || []).map((it: any) => (
-                            <li key={it.id} className="px-4 py-2 flex items-start justify-between gap-4 text-sm">
+                            <li key={it.id} className={`px-4 py-2 flex items-start justify-between gap-4 text-sm ${it.status === 'cancelado' ? 'opacity-60 line-through decoration-red-500' : ''}`}>
                               <div>
-                                <span className="text-gray-900">{it.quantity}× {it.menu_items?.name ?? 'Producto'}</span>
+                                <span className="text-gray-900">{it.quantity}× {it.menu_items?.name ?? 'Producto'}</span>{it.status === 'cancelado' && <span className="ml-2 text-[10px] font-bold text-red-600 no-underline">CANCELADO</span>}
                                 {it.guest_name && <span className="text-gray-400"> · {it.guest_name}</span>}
                                 {it.notes && <div className="text-xs text-gray-500">{it.notes}</div>}
                               </div>

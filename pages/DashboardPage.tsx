@@ -412,6 +412,7 @@ const DashboardPage: React.FC = () => {
       const { data: activeItems } = await supabase
         .from('order_items')
         .select('menu_item_id, quantity')
+        .neq('status', 'cancelado')
         .in('batch_id', batchIds)
         .not('menu_item_id', 'is', null);
 

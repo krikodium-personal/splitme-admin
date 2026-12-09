@@ -40,3 +40,9 @@ alter publication supabase_realtime add table public.order_item_removals;
 -- Segunda migración (aplicada): precio y envío del producto quitado, para mostrarlo tachado al comensal
 alter table public.order_item_removals
   add column batch_id uuid, add column menu_item_id uuid, add column unit_price numeric, add column amount numeric;
+
+-- Tercera migración (aplicada «order_items_cancelado»): el producto cancelado NO se borra; queda con
+-- order_items.status = 'cancelado', excluido de sync_order_total_amount y de recompute_order_promotions.
+alter table public.order_item_removals add column order_item_id uuid;
+-- (ver también las funciones sync_order_total_amount / recompute_order_promotions y los triggers
+--  trg_sync_order_total_on_item_update / trg_order_items_promo_after_change, que ahora reaccionan a status)
