@@ -20,7 +20,6 @@ interface Waiter {
   alias_tip?: string;
   email?: string | null;
   user_id?: string | null;
-  password?: string | null;
   created_at?: string;
 }
 
@@ -165,7 +164,7 @@ const WaitersPage: React.FC = () => {
       is_active: waiter.is_active,
       alias_tip: waiter.alias_tip || '',
       email: waiter.email || '',
-      password: waiter.password || ''
+      password: ''
     });
     setPreviewUrl(waiter.profile_photo_url);
     
@@ -268,7 +267,6 @@ const WaitersPage: React.FC = () => {
       }
 
       const emailValue = formData.email?.trim() || null;
-      const passwordValue = formData.password?.trim() || null;
       const waiterPayload = {
         restaurant_id: CURRENT_RESTAURANT.id,
         full_name: formData.full_name,
@@ -278,8 +276,6 @@ const WaitersPage: React.FC = () => {
         is_active: formData.is_active,
         alias_tip: formData.alias_tip || null,
         ...(emailValue !== null && { email: emailValue }),
-        // password: admin puede verla, editarla y borrarla (vacío = quitar contraseña)
-        ...(passwordValue !== null ? { password: passwordValue } : { password: null })
       };
 
       let waiterId = editingWaiterId;
@@ -292,7 +288,7 @@ const WaitersPage: React.FC = () => {
           .eq('id', editingWaiterId)
           .select();
         if (error && (error.message?.includes('email') || error.message?.includes('password') || error.message?.includes('column'))) {
-          const { email: _e, password: _p, ...payloadSinCreds } = waiterPayload;
+          const { email: _e, ...payloadSinCreds } = waiterPayload;
           const res = await supabase.from('waiters').update(payloadSinCreds).eq('id', editingWaiterId).select();
           if (res.error) throw res.error;
           alert('Datos guardados. Para email/contraseña ejecuta add_waiter_credentials_columns.sql en Supabase SQL Editor.');
@@ -307,7 +303,7 @@ const WaitersPage: React.FC = () => {
           .select()
           .single();
         if (error && (error.message?.includes('email') || error.message?.includes('password') || error.message?.includes('column'))) {
-          const { email: _e, password: _p, ...payloadSinCreds } = waiterPayload;
+          const { email: _e, ...payloadSinCreds } = waiterPayload;
           const res = await supabase.from('waiters').insert([{ ...payloadSinCreds, average_rating: 5.0 }]).select().single();
           if (res.error) throw res.error;
           data = res.data;
