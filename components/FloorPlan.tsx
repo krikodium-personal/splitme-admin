@@ -238,8 +238,9 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
     const pendientes = porComenzar[t.id] || 0;
     const llama = !editing && (pendientes > 0 || alerts.has(t.id));
     const common = {
-      fill: occ ? '#c2561a' : '#ffffff',
-      stroke: isSel ? '#3b2820' : occ ? '#c2561a' : '#dc6e2d',
+      // Naranja = requiere atención; ocupada sin pendientes = arena neutra; libre = blanca
+      fill: llama ? '#c2561a' : occ ? '#e9dcc6' : '#ffffff',
+      stroke: isSel ? '#3b2820' : llama ? '#c2561a' : occ ? '#8a6d4b' : '#c9c1b8',
       strokeWidth: isSel ? 4 : 2.5,
     };
     return (
@@ -255,7 +256,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
         {pl.shape === 'round'
           ? <circle r={g.r} {...common}>{llama && <animate attributeName="fill" values={`${common.fill};#ef4444;${common.fill}`} dur="1.2s" repeatCount="indefinite" />}</circle>
           : <rect x={-g.w / 2} y={-g.h / 2} width={g.w} height={g.h} rx={12} {...common}>{llama && <animate attributeName="fill" values={`${common.fill};#ef4444;${common.fill}`} dur="1.2s" repeatCount="indefinite" />}</rect>}
-        <text textAnchor="middle" dy="0.35em" fontSize={20} fontWeight={700} fill={occ ? '#fff' : '#3b2820'} style={{ pointerEvents: 'none' }}>{t.table_number}</text>
+        <text textAnchor="middle" dy="0.35em" fontSize={20} fontWeight={700} fill={llama ? '#fff' : '#3b2820'} style={{ pointerEvents: 'none' }}>{t.table_number}</text>
         {llama && (
           <g transform={`translate(${-g.w / 2 + 2} ${-g.h / 2 + 2})`} style={{ pointerEvents: 'none' }}>
             <circle r={13} fill="#ef4444" opacity={0.75}>
