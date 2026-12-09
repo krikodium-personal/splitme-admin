@@ -1,0 +1,5 @@
+-- Migraciones cerrar_escritura_menu_mesas_banners y contenido_central_solo_admin_de_cadena (ya aplicadas)
+-- menu_items, categories, banners y tables aceptaban escritura sin sesión (policies "desarrollo temporal").
+-- Ahora: contenido de un local -> private.can_manage_restaurant; contenido central (sin local) -> private.is_chain_admin
+-- (super admin o administrador de la cadena). tables: meseros del local cambian el estado; el comensal (anon) solo puede
+-- poner status = 'OCUPADA'. public.increment_times_ordered pasó a security definer con tope de cantidad.
