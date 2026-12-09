@@ -244,14 +244,6 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
       <g key={t.id} transform={`translate(${pl.x} ${pl.y})`} style={{ cursor: editing ? 'grab' : 'pointer' }}
         onPointerDown={e => { setSelTable(t.id); setSelItem(null); startDrag(e, { kind: 'table', id: t.id, dx: toSvg(e).x - pl.x, dy: toSvg(e).y - pl.y }); }}
         onClick={() => { if (editing || !(occ || alerts.has(t.id))) return; if (onOpenTable) { setAlerts(prev => { const n = new Set(prev); n.delete(t.id); return n; }); onOpenTable(t.id); } else openDetail(t.id); }}>
-        {(alerts.has(t.id) || pendientes > 0) && !editing && (
-          <>
-            <circle r={g.ext} fill="none" stroke="#dc2626" strokeWidth={4}>
-              <animate attributeName="r" values={`${g.ext};${g.ext + 26};${g.ext}`} dur="1.4s" repeatCount="indefinite" />
-              <animate attributeName="opacity" values="0.9;0;0.9" dur="1.4s" repeatCount="indefinite" />
-            </circle>
-          </>
-        )}
         {g.sillas.map((c, k) => (
           <g key={k} transform={`translate(${c.x} ${c.y}) rotate(${c.rot})`}>
             <rect x={-10} y={-7} width={20} height={15} rx={5} fill={k < ocupadas ? '#d64545' : '#c9c1b8'} stroke={k < ocupadas ? '#a52f2f' : '#a79e95'} strokeWidth={1.5} />
