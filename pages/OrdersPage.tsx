@@ -6,6 +6,7 @@ import {
   Timer, AlertCircle, Loader2, ChevronDown, ChevronUp, BellRing, X,
   Maximize2, Minimize2, Archive, CheckCircle, Copy, Trash2, Calendar, Users, Map as MapIcon
 } from 'lucide-react';
+import { REMOVAL_REASONS, guestMessage, waiterMessage, type RemovalReasonCode, type RemovalSelection } from '../lib/removalReasons';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../supabase';
@@ -33,12 +34,14 @@ const BatchCard: React.FC<{
   batch: any, 
   batchIndex: number,
   onUpdateBatchStatus: (batchId: string, newStatus: string) => void,
-  onRemoveOrderItem?: (orderItemId: string) => Promise<void>,
+  onRemoveOrderItem?: (orderItemId: string, reason: RemovalSelection) => Promise<void>,
   isArchived?: boolean,
   orderGuests?: any[]
 }> = ({ batch, batchIndex, onUpdateBatchStatus, onRemoveOrderItem, isArchived = false, orderGuests = [] }) => {
   const [isExpanded, setIsExpanded] = useState(batch.status !== 'SERVIDO');
   const [confirmRemoveItemId, setConfirmRemoveItemId] = useState<string | null>(null);
+  const [removalCode, setRemovalCode] = useState<RemovalReasonCode | null>(null);
+  const [removalText, setRemovalText] = useState('');
   const [removingItemId, setRemovingItemId] = useState<string | null>(null);
   // Menú para elegir cualquier estado (saltear pasos). Se posiciona con coordenadas fijas porque la card recorta el desborde.
   const [statusMenuPos, setStatusMenuPos] = useState<{ top: number; right: number } | null>(null);
@@ -259,6 +262,8 @@ const BatchCard: React.FC<{
                       onClick={(e) => {
                         e.stopPropagation();
                         setConfirmRemoveItemId(item.id);
+                        setRemovalCode(null);
+                        setRemovalText('');
                       }}
                       className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 hover:text-red-600 transition-colors"
                       title="Quitar del pedido"
@@ -307,19 +312,47 @@ const BatchCard: React.FC<{
         </div>
       </div>
 
-      {/* Modal de confirmación para quitar producto */}
+      {/* Modal para quitar un producto: pide el motivo y avisa al comensal y al mesero */}
       {confirmRemoveItemId && (
-        <div 
+        <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           onClick={() => !removingItemId && setConfirmRemoveItemId(null)}
         >
-          <div 
+          <div
             className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6"
             onClick={e => e.stopPropagation()}
           >
-            <p className="text-base font-bold text-slate-800 mb-6">
-              ¿Estás seguro de quitar el producto del pedido?
+            <p className="text-base font-bold text-slate-800 mb-1">Quitar el producto del pedido</p>
+            <p className="text-sm text-slate-500 mb-4">
+              Elige el motivo. Se le avisará al comensal y al mesero.
             </p>
+            <div className="space-y-2 mb-4">
+              {REMOVAL_REASONS.map(r => (
+                <button
+                  key={r.code}
+                  type="button"
+                  onClick={() => setRemovalCode(r.code)}
+                  disabled={!!removingItemId}
+                  className={`w-full text-left px-4 py-2.5 rounded-xl border text-sm font-medium transition-colors ${
+                    removalCode === r.code
+                      ? 'border-indigo-600 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-600'
+                      : 'border-gray-200 text-slate-700 hover:bg-gray-50'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+              {removalCode === 'otro' && (
+                <textarea
+                  value={removalText}
+                  onChange={e => setRemovalText(e.target.value)}
+                  maxLength={160}
+                  rows={2}
+                  placeholder="Escribe el motivo (lo verá el comensal)"
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-600"
+                />
+              )}
+            </div>
             <div className="flex gap-3 justify-end">
               <button
                 type="button"
@@ -332,16 +365,16 @@ const BatchCard: React.FC<{
               <button
                 type="button"
                 onClick={async () => {
-                  if (!confirmRemoveItemId || !onRemoveOrderItem) return;
+                  if (!confirmRemoveItemId || !onRemoveOrderItem || !removalCode) return;
                   setRemovingItemId(confirmRemoveItemId);
                   try {
-                    await onRemoveOrderItem(confirmRemoveItemId);
+                    await onRemoveOrderItem(confirmRemoveItemId, { code: removalCode, text: removalText });
                     setConfirmRemoveItemId(null);
                   } finally {
                     setRemovingItemId(null);
                   }
                 }}
-                disabled={!!removingItemId}
+                disabled={!!removingItemId || !removalCode || (removalCode === 'otro' && !removalText.trim())}
                 className="px-4 py-2 rounded-xl font-bold text-sm bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-2"
               >
                 {removingItemId ? (
@@ -350,7 +383,7 @@ const BatchCard: React.FC<{
                     Quitando...
                   </>
                 ) : (
-                  'Sí, quitar'
+                  'Quitar y avisar'
                 )}
               </button>
             </div>
@@ -366,7 +399,7 @@ const OrderGroupCard: React.FC<{
   /** Devuelve true si la mesa se cerró correctamente. */
   onCloseMesa: (order: any) => Promise<boolean | void>,
   onUpdateBatchStatus: (batchId: string, newStatus: string) => void,
-  onRemoveOrderItem?: (orderItemId: string) => Promise<void>,
+  onRemoveOrderItem?: (orderItemId: string, reason: RemovalSelection) => Promise<void>,
   onMarkGuestAsPaid: (guestId: string) => void,
   onMarkChargeAsPaid: (chargeId: string) => void,
   markingGuestAsPaid: string | null,
@@ -1538,9 +1571,16 @@ const OrdersPage: React.FC = () => {
     }
   };
 
-  const handleRemoveOrderItem = async (orderItemId: string) => {
+  const handleRemoveOrderItem = async (orderItemId: string, reason: RemovalSelection) => {
     if (!orderItemId) return;
     try {
+      // Datos del producto para armar los mensajes y registrar el motivo
+      const { data: item } = await (supabase as any)
+        .from('order_items')
+        .select('id, order_id, quantity, guest_id, guest_name, menu_items(name), orders(restaurant_id, table_id, tables(table_number))')
+        .eq('id', orderItemId)
+        .maybeSingle();
+
       const { error } = await supabase
         .from('order_items')
         .delete()
@@ -1550,6 +1590,28 @@ const OrdersPage: React.FC = () => {
         console.error('Error al quitar item:', error);
         alert('Error al quitar el producto del pedido: ' + error.message);
         return;
+      }
+
+      if (item) {
+        const mi = Array.isArray(item.menu_items) ? item.menu_items[0] : item.menu_items;
+        const ord = Array.isArray(item.orders) ? item.orders[0] : item.orders;
+        const tb = ord ? (Array.isArray(ord.tables) ? ord.tables[0] : ord.tables) : null;
+        const name = mi?.name || 'el producto';
+        const mesa = tb?.table_number != null ? Number(tb.table_number) : null;
+        const { error: remErr } = await (supabase as any).from('order_item_removals').insert({
+          order_id: item.order_id,
+          restaurant_id: ord?.restaurant_id ?? null,
+          table_number: mesa,
+          guest_id: item.guest_id ?? null,
+          guest_name: item.guest_name ?? null,
+          item_name: name,
+          quantity: item.quantity ?? 1,
+          reason_code: reason.code,
+          reason_text: reason.code === 'otro' ? reason.text?.trim() : null,
+          guest_message: guestMessage(reason, name),
+          waiter_message: waiterMessage(reason, name, mesa, item.guest_name),
+        });
+        if (remErr) console.error('No se pudo registrar el aviso de la quita:', remErr);
       }
       await fetchActiveOrders();
     } catch (err: any) {
