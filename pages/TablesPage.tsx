@@ -3,8 +3,9 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   Grid, Plus, Users, User, CheckCircle2, 
   Trash2, X, AlertTriangle, Filter, Store, ChevronDown, QrCode, Download, Printer,
-  Users2, AlertCircle, Loader2, List as ListIcon, LayoutGrid, Info
+  Users2, AlertCircle, Loader2, List as ListIcon, LayoutGrid, Info, Map as MapIcon
 } from 'lucide-react';
+import FloorPlan from '../components/FloorPlan';
 import { supabase, isSupabaseConfigured } from '../supabase';
 import { CURRENT_RESTAURANT, Table } from '../types';
 import * as htmlToImage from 'html-to-image';
@@ -23,7 +24,7 @@ const TablesPage: React.FC = () => {
   const [waiters, setWaiters] = useState<Waiter[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
+  const [viewMode, setViewMode] = useState<'grid' | 'list' | 'plan'>('list');
   const [submitting, setSubmitting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -388,6 +389,7 @@ const TablesPage: React.FC = () => {
           <div className="bg-white p-1 rounded-2xl border border-gray-100 shadow-sm flex">
              <button onClick={() => setViewMode('grid')} className={`p-2.5 rounded-xl transition-all ${viewMode === 'grid' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-100' : 'text-gray-400 hover:text-indigo-600'}`}><LayoutGrid size={20}/></button>
              <button onClick={() => setViewMode('list')} className={`p-2.5 rounded-xl transition-all ${viewMode === 'list' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-100' : 'text-gray-400 hover:text-indigo-600'}`}><ListIcon size={20}/></button>
+             <button onClick={() => setViewMode('plan')} title="Plano del salón" aria-label="Plano del salón" className={`p-2.5 rounded-xl transition-all ${viewMode === 'plan' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-100' : 'text-gray-400 hover:text-indigo-600'}`}><MapIcon size={20}/></button>
           </div>
           <button 
             onClick={() => setShowForm(!showForm)}
@@ -431,7 +433,7 @@ const TablesPage: React.FC = () => {
         </div>
       )}
 
-      <div className="flex items-center justify-between bg-white px-6 py-3 rounded-2xl border border-gray-100 shadow-sm">
+      {viewMode !== 'plan' && <div className="flex items-center justify-between bg-white px-6 py-3 rounded-2xl border border-gray-100 shadow-sm">
          <div className="flex items-center gap-4">
             <div className="flex items-center gap-2">
                <Filter size={14} className="text-gray-400" />
@@ -450,9 +452,11 @@ const TablesPage: React.FC = () => {
          <div className="text-[10px] font-black uppercase text-gray-400 tracking-widest">
             {sortedAndFilteredTables.length} mesas encontradas
          </div>
-      </div>
+      </div>}
 
-      {loading ? (
+      {viewMode === 'plan' && CURRENT_RESTAURANT?.id ? (
+        <FloorPlan restaurantId={CURRENT_RESTAURANT.id} restaurantName={CURRENT_RESTAURANT.name} onExit={() => setViewMode('list')} tables={tables} waiterName={id => { const w = id ? waiters.find(x => x.id === id) : null; return w ? w.nickname : null; }} />
+      ) : loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
            {[...Array(8)].map((_, i) => <div key={i} className="h-48 bg-white rounded-3xl animate-pulse border border-gray-100"></div>)}
         </div>
