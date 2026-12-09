@@ -574,8 +574,8 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
           <PlatformFeePanel
             restaurantId={restaurant.id}
             editable={false}
-            title="Comisión Gustati"
-            subtitle="Tramos por volumen del mes. La define el equipo Gustati; se liquida aparte (no se descuenta en Mercado Pago)."
+            title="Comisión Gustati.app"
+            subtitle="Tramos por volumen del mes. La define el equipo Gustati.app; se liquida aparte (no se descuenta en Mercado Pago)."
           />
         )}
         </>
@@ -589,7 +589,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
                   <h2 className="text-2xl font-black tracking-tight">Medios de Pago</h2>
                 </div>
                 <p className="text-white/80 font-medium text-sm">
-                  Marketplace Gustati + Payment Brick. El cobro va al restaurante; la comisión de plataforma (si aplica) la define el equipo Gustati.
+                  Marketplace Gustati.app + Payment Brick. El cobro va al restaurante; la comisión de plataforma (si aplica) la define el equipo Gustati.app.
                 </p>
               </div>
               <div className="absolute top-0 right-0 p-10 opacity-10 rotate-12">
@@ -713,7 +713,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
                       {[
                         "En Developers → Cuentas de prueba: creá o usá un usuario tipo Vendedor (Seller) de tu integración.",
                         "Activá «Modo prueba (sandbox)» y hacé clic en Conectar. En MP iniciá sesión con ese vendedor test (User ID + contraseña del panel, no tu cuenta real).",
-                        "Gustati (plataforma) debe tener credenciales TEST en Supabase (public key TEST-…).",
+                        "Gustati.app (plataforma) debe tener credenciales TEST en Supabase (public key TEST-…).",
                         "En la app de invitados: Individual Share → Mercado Pago → tarjeta de prueba (APRO).",
                         "Para producción después: desactivá modo prueba y reconectá con la cuenta real del restaurante."
                       ].map((step, i) => (
@@ -738,8 +738,8 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
                     </div>
 
                     <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-[11px] text-gray-600 leading-relaxed">
-                      <p className="font-bold text-gray-800 mb-1">Configuración de Gustati (plataforma)</p>
-                      <p>Webhook, secret y app de integración los gestiona el equipo Gustati. No hace falta configurarlos acá.</p>
+                      <p className="font-bold text-gray-800 mb-1">Configuración de Gustati.app (plataforma)</p>
+                      <p>Webhook, secret y app de integración los gestiona el equipo Gustati.app. No hace falta configurarlos acá.</p>
                     </div>
 
                     <div className="pt-2">

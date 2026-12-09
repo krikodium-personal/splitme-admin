@@ -63,7 +63,7 @@ const SuperAdminPage: React.FC = () => {
             </div>
             <h1 className="text-4xl font-black text-gray-900 tracking-tighter">Panel Global</h1>
           </div>
-          <p className="text-gray-500 font-medium">Control maestro de la red Gustati</p>
+          <p className="text-gray-500 font-medium">Control maestro de la red Gustati.app</p>
         </div>
         
         <div className="flex items-center gap-4">
