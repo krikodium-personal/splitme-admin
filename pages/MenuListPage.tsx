@@ -812,7 +812,7 @@ const MenuListPage: React.FC = () => {
         <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-hide w-full">
           <button 
             onClick={() => { setSelectedParentId(null); setSelectedSubId(null); }}
-            className={`px-6 py-2.5 rounded-full text-xs font-black uppercase tracking-widest transition-all whitespace-nowrap ${!selectedParentId ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-100' : 'bg-white text-gray-400 border border-gray-100'}`}
+            className={`px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all whitespace-nowrap ${!selectedParentId ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-100' : 'bg-white text-gray-400 border border-gray-100'}`}
           >
             Todos
           </button>
@@ -822,7 +822,7 @@ const MenuListPage: React.FC = () => {
               <button 
                 key={cat.id}
                 onClick={() => { setSelectedParentId(cat.id); setSelectedSubId(null); }}
-                className={`px-6 py-2.5 rounded-full text-xs font-black uppercase tracking-widest transition-all whitespace-nowrap flex items-center gap-2 ${selectedParentId === cat.id ? 'bg-indigo-600 text-white shadow-lg' : 'bg-white text-gray-400 border border-gray-100'}`}
+                className={`px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all whitespace-nowrap flex items-center gap-2 ${selectedParentId === cat.id ? 'bg-indigo-600 text-white shadow-lg' : 'bg-white text-gray-400 border border-gray-100'}`}
               >
                 {cat.name}
                 {hasSubs && <ChevronRight size={14} className={selectedParentId === cat.id ? 'text-white' : 'text-gray-400'} />}

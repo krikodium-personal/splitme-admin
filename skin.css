@@ -20,10 +20,10 @@
 .gskin .text-3xl { font-size: 24px; line-height: 1.2; }
 .gskin .text-4xl, .gskin .text-5xl, .gskin .text-6xl { font-size: 30px; line-height: 1.2; letter-spacing: -0.02em; }
 
-/* Radios: controles 8 px, tarjetas 20 px */
-.gskin .rounded-lg, .gskin .rounded-xl, .gskin .rounded-2xl { border-radius: 8px; }
+/* Radios (escala única): 4 px detalles mínimos, 8 px controles y chips, 20 px tarjetas y modales, círculo solo en avatares, switches e insignias */
+.gskin .rounded-md, .gskin .rounded-lg, .gskin .rounded-xl, .gskin .rounded-2xl { border-radius: 8px; }
 .gskin .rounded-3xl, .gskin .rounded-\[1\.5rem\], .gskin .rounded-\[2rem\], .gskin .rounded-\[2\.5rem\],
-.gskin .rounded-\[3rem\], .gskin .rounded-\[4rem\] { border-radius: 20px; }
+.gskin .rounded-\[3rem\], .gskin .rounded-\[3\.5rem\], .gskin .rounded-\[4rem\], .gskin .rounded-\[1\.8rem\] { border-radius: 20px; }
 
 /* Sombras suaves */
 .gskin .shadow, .gskin .shadow-sm, .gskin .shadow-md, .gskin .shadow-lg, .gskin .shadow-xl, .gskin .shadow-2xl,
