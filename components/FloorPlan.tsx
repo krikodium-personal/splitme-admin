@@ -286,6 +286,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
     );
   };
 
+  const btnActivo = 'px-3 py-2 rounded-lg text-xs font-medium border border-indigo-600 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-600';
   const btn = 'px-3 py-2 rounded-lg text-xs font-medium border border-gray-200 bg-white hover:bg-gray-50 text-gray-700';
 
   return (
@@ -343,9 +344,9 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
                 <button className={btn + ' flex items-center gap-1 text-rose-600'} onClick={() => setConfirmDel(selected.id)}><Trash2 size={14} /> Eliminar</button>
               </>}
               {selTable && layout.tables[selTable] && <>
-                <button className={btn + ' flex items-center gap-1'} onClick={() => setLayout(p => ({ ...p, tables: { ...p.tables, [selTable]: { ...p.tables[selTable], shape: 'round' } } }))}><Circle size={14} /> Redonda</button>
-                <button className={btn + ' flex items-center gap-1'} onClick={() => setLayout(p => ({ ...p, tables: { ...p.tables, [selTable]: { ...p.tables[selTable], shape: 'square' } } }))}><Square size={14} /> Cuadrada</button>
-                <button className={btn + ' flex items-center gap-1'} onClick={() => setLayout(p => ({ ...p, tables: { ...p.tables, [selTable]: { ...p.tables[selTable], shape: 'rect' } } }))}><RectangleHorizontal size={14} /> Rectangular</button>
+                <button aria-pressed={layout.tables[selTable].shape === 'round'} className={(layout.tables[selTable].shape === 'round' ? btnActivo : btn) + ' flex items-center gap-1'} onClick={() => setLayout(p => ({ ...p, tables: { ...p.tables, [selTable]: { ...p.tables[selTable], shape: 'round' } } }))}><Circle size={14} /> Redonda</button>
+                <button aria-pressed={layout.tables[selTable].shape === 'square'} className={(layout.tables[selTable].shape === 'square' ? btnActivo : btn) + ' flex items-center gap-1'} onClick={() => setLayout(p => ({ ...p, tables: { ...p.tables, [selTable]: { ...p.tables[selTable], shape: 'square' } } }))}><Square size={14} /> Cuadrada</button>
+                <button aria-pressed={layout.tables[selTable].shape === 'rect'} className={(layout.tables[selTable].shape === 'rect' ? btnActivo : btn) + ' flex items-center gap-1'} onClick={() => setLayout(p => ({ ...p, tables: { ...p.tables, [selTable]: { ...p.tables[selTable], shape: 'rect' } } }))}><RectangleHorizontal size={14} /> Rectangular</button>
                 <button className={btn + ' flex items-center gap-1'} onClick={() => removeTableFromPlan(selTable)}><Minus size={14} /> Quitar del plano</button>
               </>}
             </div>
