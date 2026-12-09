@@ -8,6 +8,14 @@ const W = 1000;
 const H = 640;
 const GRID = 10;
 
+// Mientras carga ya se muestra la pantalla completa (sin pasos intermedios dentro de la página)
+const PlanSkeleton = () => (
+  <div className="fixed inset-0 z-[60] bg-gray-50 p-4 md:p-6" aria-busy="true">
+    <div className="h-14 w-14 rounded-full bg-white animate-pulse" />
+    <div className="mt-6 h-[60vh] bg-white rounded-3xl animate-pulse border border-gray-100" />
+  </div>
+);
+
 type Pt = { x: number; y: number };
 type ItemType = 'entrada' | 'cocina' | 'barra' | 'columna' | 'escalera' | 'bano' | 'pared';
 interface Item { id: string; type: ItemType; x: number; y: number; w: number; h: number; rot: number }
@@ -239,7 +247,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
   const selected = layout.items.find(i => i.id === selItem);
   const selTableObj = tables.find(t => t.id === selTable);
 
-  if (loading) return <div className="h-96 bg-white rounded-3xl animate-pulse border border-gray-100" />;
+  if (loading) return <PlanSkeleton />;
 
   const tableNode = (t: Table) => {
     const pl = layout.tables[t.id];
@@ -519,6 +527,6 @@ export const FloorPlanLive: React.FC<{ restaurantId: string; restaurantName?: st
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [restaurantId]);
-  if (!ready) return <div className="h-96 bg-white rounded-3xl animate-pulse border border-gray-100" />;
+  if (!ready) return <PlanSkeleton />;
   return <FloorPlan restaurantId={restaurantId} restaurantName={restaurantName} tables={tables} waiterName={id => waiters.find(w => w.id === id)?.nickname ?? null} onExit={onExit} onOpenTable={onOpenTable} />;
 };
