@@ -543,7 +543,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
                 <img src={restaurant.logo_url} alt={restaurant.name} className="w-full h-full object-cover" />
               </div>
             ) : (
-              <img src={logoIso} alt="Gustati.app" className="w-10 h-10 shrink-0" />
+              <img src={logoIso} alt="Gustati.app" className="w-[60px] h-[60px] shrink-0" />
             )}
           </div>
           <button
@@ -577,7 +577,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
                 <img src={restaurant.logo_url} alt={restaurant.name} className="w-full h-full object-cover" />
               </div>
             ) : (
-              <img src={logoIso} alt="Gustati.app" className="w-10 h-10 shrink-0" />
+              <img src={logoIso} alt="Gustati.app" className="w-[60px] h-[60px] shrink-0" />
             )}
           </div>
           <nav className="space-y-2 flex-1">
