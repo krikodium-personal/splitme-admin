@@ -134,3 +134,73 @@
 .gd-skel-lg { height: 36px; width: 220px; }
 .gd-skel-row { height: 24px; width: 100%; }
 .gd-empty { color: var(--gd-muted); max-width: 48ch; }
+
+/* ===== Panel Global y comisiones (mismos tokens) ===== */
+.gdash .gd-heading { font-size: 24px; font-weight: 500; line-height: 1.2; }
+.gd-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.gd-search { position: relative; }
+.gd-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--gd-muted); pointer-events: none; }
+.gd-input {
+  min-height: 44px; padding: 8px 12px; font: inherit; color: var(--gd-text); background: var(--gd-surface);
+  border: 1px solid var(--gd-line); border-radius: var(--gd-r-md); width: 100%;
+  transition: border-color var(--gd-base) var(--gd-ease);
+}
+.gd-input::placeholder { color: var(--gd-muted); }
+.gd-input:hover { border-color: var(--gd-muted); }
+.gd-search .gd-input { padding-left: 40px; width: 280px; }
+.gd-btn-primary { background: var(--gd-primary); color: var(--gd-on-primary); border-color: var(--gd-primary); }
+.gd-btn-primary svg { color: inherit; }
+.gd-btn-primary:hover { border-color: var(--gd-primary); opacity: 0.88; }
+.gd-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.gd-btn-icon { padding: 8px; min-width: 44px; justify-content: center; }
+
+/* Franja de métricas */
+.gd-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin: 0; }
+.gd-strip > div { display: flex; flex-direction: column; gap: 4px; padding: 0 24px; }
+.gd-strip > div:first-child { padding-left: 0; }
+.gd-strip > div + div { border-left: 1px solid var(--gd-border); }
+.gd-strip dt { color: var(--gd-muted); }
+.gd-strip dd { margin: 0; }
+@media (max-width: 640px) {
+  .gd-strip > div { padding: 16px 0; }
+  .gd-strip > div + div { border-left: 0; border-top: 1px solid var(--gd-border); }
+}
+.gd-hint { color: var(--gd-muted); }
+
+/* Restaurantes */
+.gd-section-head { display: flex; align-items: baseline; gap: 16px; }
+.gd-rest-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 24px; list-style: none; margin: 0; padding: 0; }
+.gd-rest {
+  display: flex; flex-direction: column; gap: 24px; padding: 24px; cursor: pointer;
+  background: var(--gd-surface); border: 1px solid var(--gd-border); border-radius: var(--gd-r-lg); box-shadow: var(--gd-shadow);
+  transition: border-color var(--gd-base) var(--gd-ease), transform var(--gd-base) var(--gd-ease);
+}
+.gd-rest:hover { border-color: var(--gd-muted); transform: translateY(-2px); }
+.gd-rest:active { transform: translateY(0); }
+.gd-rest-top { display: flex; align-items: center; gap: 16px; }
+.gd-logo { width: 48px; height: 48px; flex: none; border-radius: var(--gd-r-md); overflow: hidden; background: var(--gd-border); display: flex; align-items: center; justify-content: center; font-weight: 500; color: var(--gd-muted); }
+.gd-logo img { width: 100%; height: 100%; object-fit: cover; }
+.gd-rest h3 { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.5; }
+.gd-skel-card { height: 168px; border-radius: var(--gd-r-lg); }
+.gd-banner { display: flex; align-items: center; gap: 16px; padding: 16px 24px; border: 1px solid var(--gd-text); border-radius: var(--gd-r-lg); }
+.gd-banner p { flex: 1; }
+.gd-banner svg { flex: none; }
+.gd-empty-box { padding: 64px 24px; text-align: center; color: var(--gd-muted); border: 1px dashed var(--gd-line); border-radius: var(--gd-r-lg); }
+
+/* Comisiones */
+.gd-fee-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.gd-fee-wrap { overflow-x: auto; border: 1px solid var(--gd-border); border-radius: var(--gd-r-md); }
+.gd-fee-table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
+.gd-fee-table th { padding: 12px 16px; font-weight: 500; color: var(--gd-muted); border-bottom: 1px solid var(--gd-border); white-space: nowrap; }
+.gd-fee-table td { padding: 12px 16px; vertical-align: middle; }
+.gd-fee-table tr + tr td { border-top: 1px solid var(--gd-border); }
+.gd-fee-table tr[data-active="true"] td { background: var(--gd-border); }
+.gd-fee-table .gd-input { width: auto; }
+.gd-w-tx { width: 112px; } .gd-w-ars { width: 176px; } .gd-w-bps { width: 96px; } .gd-w-label { min-width: 224px; width: 100%; }
+.gd-fee-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.gd-fee-actions .gd-push { margin-left: auto; }
+.gd-msg { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--gd-line); border-radius: var(--gd-r-md); }
+.gd-msg[data-kind="error"] { border-color: var(--gd-text); }
+
+/* Evita que tablas anchas ensanchen la tarjeta (el scroll queda dentro de .gd-fee-wrap) */
+.gdash, .gdash .gd-card { min-width: 0; max-width: 100%; }

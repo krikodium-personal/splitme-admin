@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Loader2, Save, Plus, Trash2, RefreshCw, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { supabase } from '../supabase';
+import '../pages/dashboard.css';
 import {
   DEFAULT_TIER_DRAFTS,
   PlatformFeeTier,
@@ -221,131 +222,136 @@ export const PlatformFeePanel: React.FC<Props> = ({
       sort_order: i + 1,
     })));
     setSource('restaurant');
-    setMessage({ type: 'success', text: 'Copié los globales. Revisá y guardá para personalizar este local.' });
+    setMessage({ type: 'success', text: 'Copié los globales. Revisa y guarda para personalizar este local.' });
   };
 
   if (loading) {
     return (
-      <div className="bg-white rounded-[3rem] border border-gray-100 p-12 flex items-center justify-center gap-3 text-gray-400">
-        <Loader2 className="animate-spin" size={20} />
-        <span className="text-xs font-black uppercase tracking-widest">Cargando comisión…</span>
+      <div className="gdash">
+        <section className="gd-card" aria-busy="true">
+          <div className="gd-skel gd-skel-lg" aria-hidden="true" />
+          <p className="gd-muted">Cargando comisión...</p>
+        </section>
       </div>
     );
   }
 
-  return (
-    <div className="bg-white rounded-[3rem] border border-gray-100 shadow-xl overflow-hidden">
-      <div className="bg-gray-50 px-10 py-8 border-b border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-black text-gray-900 tracking-tight">{title}</h2>
-          <p className="text-sm text-gray-500 font-medium mt-1">{subtitle}</p>
-        </div>
-        {restaurantId && (
-          <div className="text-right">
-            <p className="text-[10px] font-black uppercase text-gray-400 tracking-widest">Mes en curso</p>
-            <p className="text-sm font-bold text-gray-800 capitalize">{monthLabel}</p>
-          </div>
-        )}
-      </div>
+  const sourceLabel = source === 'restaurant' ? 'Personalizados de este local' : source === 'global' ? 'Globales (todos los locales)' : 'Sin definir';
 
-      <div className="p-10 space-y-8">
+  return (
+    <div className="gdash">
+      <section className="gd-card" aria-labelledby="gd-fee-title">
+        <div className="gd-fee-head">
+          <div>
+            <h2 id="gd-fee-title" className="gd-heading">{title}</h2>
+            <p className="gd-muted">{subtitle}</p>
+          </div>
+          {restaurantId && (
+            <div>
+              <p className="gd-muted">Mes en curso</p>
+              <p style={{ textTransform: 'capitalize', fontWeight: 500 }}>{monthLabel}</p>
+            </div>
+          )}
+        </div>
+
         {restaurantId && (
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <dl className="gd-strip">
             <Stat label="Transacciones pagadas" value={String(txCount)} />
             <Stat label="Ventas pagadas" value={formatArs(salesAmount)} />
             <Stat
               label="Tramo actual"
-              value={resolved ? formatFeePercent(resolved.fee_bps) : '—'}
+              value={resolved ? formatFeePercent(resolved.fee_bps) : 'Sin tramo'}
               hint={resolved?.label || undefined}
             />
             <Stat label="Fee estimado del mes" value={formatArs(estimatedFee)} hint="Ventas × % del tramo" />
-          </div>
+          </dl>
         )}
 
-        <p className="text-xs text-gray-500 font-medium">
-          Fuente de tramos:{' '}
-          <strong>
-            {source === 'restaurant' ? 'Personalizados de este local' : source === 'global' ? 'Globales (todos los locales)' : 'Sin definir'}
-          </strong>
-          . Regla: el % del mes es plano; se elige el tramo más alto alcanzado por transacciones <strong>o</strong> ventas.
+        <p className="gd-muted">
+          Fuente de tramos: <strong style={{ color: 'var(--gd-text)', fontWeight: 500 }}>{sourceLabel}</strong>.
+          {' '}Regla: el % del mes es plano; se elige el tramo más alto alcanzado por transacciones <strong style={{ color: 'var(--gd-text)', fontWeight: 500 }}>o</strong> ventas.
         </p>
 
-        <div className="overflow-x-auto rounded-2xl border border-gray-100">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-gray-50 text-[10px] font-black uppercase tracking-widest text-gray-400">
+        <div className="gd-fee-wrap">
+          <table className="gd-fee-table">
+            <thead>
               <tr>
-                <th className="px-4 py-3">#</th>
-                <th className="px-4 py-3">Desde tx</th>
-                <th className="px-4 py-3">Desde ventas (ARS)</th>
-                <th className="px-4 py-3">Fee (bps)</th>
-                <th className="px-4 py-3">%</th>
-                <th className="px-4 py-3">Etiqueta</th>
-                {editable && <th className="px-4 py-3" />}
+                <th scope="col">#</th>
+                <th scope="col">Desde tx</th>
+                <th scope="col">Desde ventas (ARS)</th>
+                <th scope="col">Fee (bps)</th>
+                <th scope="col">%</th>
+                <th scope="col">Etiqueta</th>
+                {editable && <th scope="col"><span className="sr-only">Quitar</span></th>}
               </tr>
             </thead>
             <tbody>
               {tiers.map((tier, index) => {
                 const isActive = resolved?.sort_order === tier.sort_order && resolved?.fee_bps === tier.fee_bps;
                 return (
-                  <tr key={tier.id || index} className={`border-t border-gray-50 ${isActive ? 'bg-indigo-50/50' : ''}`}>
-                    <td className="px-4 py-3 font-bold text-gray-500">{index + 1}</td>
-                    <td className="px-4 py-3">
+                  <tr key={tier.id || index} data-active={isActive}>
+                    <td className="gd-muted">{index + 1}</td>
+                    <td>
                       {editable ? (
                         <input
                           type="number"
                           min={0}
+                          aria-label={`Tramo ${index + 1}, desde transacciones`}
                           value={tier.min_transactions}
                           onChange={e => updateTier(index, { min_transactions: Number(e.target.value) || 0 })}
-                          className="w-28 bg-gray-50 rounded-xl px-3 py-2 font-bold outline-none focus:ring-2 focus:ring-indigo-500"
+                          className="gd-input gd-w-tx"
                         />
                       ) : (
-                        <span className="font-bold">{tier.min_transactions.toLocaleString('es-AR')}</span>
+                        <span>{tier.min_transactions.toLocaleString('es-AR')}</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td>
                       {editable ? (
                         <input
                           type="number"
                           min={0}
+                          aria-label={`Tramo ${index + 1}, desde ventas`}
                           value={tier.min_sales_amount}
                           onChange={e => updateTier(index, { min_sales_amount: Number(e.target.value) || 0 })}
-                          className="w-40 bg-gray-50 rounded-xl px-3 py-2 font-bold outline-none focus:ring-2 focus:ring-indigo-500"
+                          className="gd-input gd-w-ars"
                         />
                       ) : (
-                        <span className="font-bold">{formatArs(Number(tier.min_sales_amount))}</span>
+                        <span>{formatArs(Number(tier.min_sales_amount))}</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td>
                       {editable ? (
                         <input
                           type="number"
                           min={0}
                           max={10000}
+                          aria-label={`Tramo ${index + 1}, fee en puntos básicos`}
                           value={tier.fee_bps}
                           onChange={e => updateTier(index, { fee_bps: Number(e.target.value) || 0 })}
-                          className="w-24 bg-gray-50 rounded-xl px-3 py-2 font-bold outline-none focus:ring-2 focus:ring-indigo-500"
+                          className="gd-input gd-w-bps"
                         />
                       ) : (
-                        <span className="font-bold">{tier.fee_bps}</span>
+                        <span>{tier.fee_bps}</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 font-black text-indigo-700">{formatFeePercent(tier.fee_bps)}</td>
-                    <td className="px-4 py-3">
+                    <td style={{ fontWeight: 500 }}>{formatFeePercent(tier.fee_bps)}</td>
+                    <td>
                       {editable ? (
                         <input
                           type="text"
+                          aria-label={`Tramo ${index + 1}, etiqueta`}
                           value={tier.label || ''}
                           onChange={e => updateTier(index, { label: e.target.value })}
-                          className="w-full min-w-[12rem] bg-gray-50 rounded-xl px-3 py-2 font-medium outline-none focus:ring-2 focus:ring-indigo-500"
+                          className="gd-input gd-w-label"
                         />
                       ) : (
-                        <span className="text-gray-600">{tier.label || '—'}</span>
+                        <span className="gd-muted">{tier.label || '-'}</span>
                       )}
                     </td>
                     {editable && (
-                      <td className="px-4 py-3">
-                        <button type="button" onClick={() => removeTier(index)} className="text-rose-500 hover:text-rose-700 p-2">
-                          <Trash2 size={16} />
+                      <td>
+                        <button type="button" className="gd-btn gd-btn-icon" onClick={() => removeTier(index)} aria-label={`Quitar tramo ${index + 1}`}>
+                          <Trash2 size={16} aria-hidden="true" />
                         </button>
                       </td>
                     )}
@@ -354,7 +360,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
               })}
               {tiers.length === 0 && (
                 <tr>
-                  <td colSpan={editable ? 7 : 6} className="px-4 py-8 text-center text-gray-400 font-medium">
+                  <td colSpan={editable ? 7 : 6} className="gd-muted" style={{ textAlign: 'center', padding: 32 }}>
                     No hay tramos definidos.
                   </td>
                 </tr>
@@ -364,53 +370,46 @@ export const PlatformFeePanel: React.FC<Props> = ({
         </div>
 
         {editable && (
-          <div className="flex flex-wrap gap-3">
-            <button type="button" onClick={addTier} className="px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 text-xs font-black uppercase tracking-widest flex items-center gap-2">
-              <Plus size={14} /> Tramo
+          <div className="gd-fee-actions">
+            <button type="button" onClick={addTier} className="gd-btn">
+              <Plus size={16} aria-hidden="true" /> Tramo
             </button>
-            <button type="button" onClick={resetToDefaults} className="px-4 py-3 rounded-xl bg-gray-50 border border-gray-100 text-xs font-black uppercase tracking-widest flex items-center gap-2">
-              <RefreshCw size={14} /> Defaults 2% / 1% / 0,6%
+            <button type="button" onClick={resetToDefaults} className="gd-btn">
+              <RefreshCw size={16} aria-hidden="true" /> Defaults 2% / 1% / 0,6%
             </button>
             {restaurantId && source === 'global' && (
-              <button type="button" onClick={copyGlobalToRestaurant} className="px-4 py-3 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-black uppercase tracking-widest">
+              <button type="button" onClick={copyGlobalToRestaurant} className="gd-btn">
                 Personalizar este local
               </button>
             )}
             {restaurantId && source === 'restaurant' && (
-              <button type="button" onClick={useGlobalForRestaurant} className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-100 text-amber-800 text-xs font-black uppercase tracking-widest">
+              <button type="button" onClick={useGlobalForRestaurant} className="gd-btn">
                 Volver a globales
               </button>
             )}
-            <button
-              type="button"
-              onClick={save}
-              disabled={saving}
-              className="ml-auto px-6 py-3 rounded-xl bg-indigo-600 text-white text-xs font-black uppercase tracking-widest flex items-center gap-2 disabled:opacity-50"
-            >
-              {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+            <button type="button" onClick={save} disabled={saving} className="gd-btn gd-btn-primary gd-push">
+              {saving ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}
               Guardar tramos
             </button>
           </div>
         )}
 
         {message && (
-          <div className={`p-4 rounded-2xl flex items-center gap-3 border-2 ${
-            message.type === 'success' ? 'bg-emerald-50 border-emerald-100 text-emerald-700' : 'bg-rose-50 border-rose-100 text-rose-700'
-          }`}>
-            {message.type === 'success' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
-            <p className="font-bold text-xs">{message.text}</p>
+          <div className="gd-msg" data-kind={message.type} role={message.type === 'error' ? 'alert' : 'status'}>
+            {message.type === 'success' ? <CheckCircle2 size={20} aria-hidden="true" /> : <AlertCircle size={20} aria-hidden="true" />}
+            <p>{message.text}</p>
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 };
 
 const Stat = ({ label, value, hint }: { label: string; value: string; hint?: string }) => (
-  <div className="rounded-2xl border border-gray-100 bg-gray-50/80 p-5">
-    <p className="text-[10px] font-black uppercase text-gray-400 tracking-widest mb-2">{label}</p>
-    <p className="text-2xl font-black text-gray-900 tracking-tight">{value}</p>
-    {hint && <p className="text-[11px] text-gray-500 mt-1 font-medium">{hint}</p>}
+  <div>
+    <dt>{label}</dt>
+    <dd className="gd-display">{value}</dd>
+    {hint && <dd className="gd-hint">{hint}</dd>}
   </div>
 );
 

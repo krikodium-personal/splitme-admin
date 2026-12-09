@@ -27,8 +27,9 @@ import PromotionsPage from './pages/PromotionsPage';
 import AiAnalysisPage from './pages/AiAnalysisPage';
 import { Restaurant, Profile, setGlobalRestaurant, CURRENT_RESTAURANT } from './types';
 import { isSupabaseConfigured, supabase } from './supabase';
-import logoClaro from './assets/gustati-horizontal-compacto-claro.svg';
-import logoOscuro from './assets/gustati-horizontal-compacto-oscuro.svg';
+import logoClaro from './assets/gustati-wordmark-slogan-claro.svg';
+import logoOscuro from './assets/gustati-wordmark-slogan-oscuro.svg';
+import logoIso from './assets/gustati-isologo-naranja.svg';
 
 interface PaymentToast {
   id: string;
@@ -542,10 +543,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
                 <img src={restaurant.logo_url} alt={restaurant.name} className="w-full h-full object-cover" />
               </div>
             ) : (
-              <>
-                <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg shrink-0">G</div>
-                <span className="text-xl font-bold text-gray-800 tracking-tight">Gustati.app</span>
-              </>
+              <img src={logoIso} alt="Gustati.app" className="w-10 h-10 shrink-0" />
             )}
           </div>
           <button
@@ -579,10 +577,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
                 <img src={restaurant.logo_url} alt={restaurant.name} className="w-full h-full object-cover" />
               </div>
             ) : (
-              <>
-                <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg shrink-0">G</div>
-                <span className="text-xl font-bold text-gray-800 tracking-tight">Gustati.app</span>
-              </>
+              <img src={logoIso} alt="Gustati.app" className="w-10 h-10 shrink-0" />
             )}
           </div>
           <nav className="space-y-2 flex-1">
@@ -611,7 +606,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
             <img
               src={oscuro ? logoOscuro : logoClaro}
               alt="Gustati.app — Pide, comparte y disfruta"
-              className="hidden lg:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-10 w-auto pointer-events-none select-none"
+              className="hidden lg:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-11 w-auto pointer-events-none select-none"
             />
             <div className="flex items-center gap-3">
               <button
