@@ -87,6 +87,8 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
   const [detail, setDetail] = useState<any[] | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [comensales, setComensales] = useState<Record<string, number>>({});
+  // Envíos esperando que cocina comience la preparación (el mismo criterio del indicador rojo de las tarjetas)
+  const [porComenzar, setPorComenzar] = useState<Record<string, number>>({});
   const tablesRef = useRef(tables);
   tablesRef.current = tables;
 
@@ -107,16 +109,20 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
   // Comensales reales sentados: los de la cuenta abierta de cada mesa
   const cargarComensales = async () => {
     const { data } = await (supabase as any).from('orders')
-      .select('table_id, order_guests(id)')
+      .select('table_id, order_guests(id), order_batches(status)')
       .eq('restaurant_id', restaurantId).in('status', ['ABIERTO', 'SOLICITADO']);
     const m: Record<string, number> = {};
     (data || []).forEach((o: any) => { if (o.table_id) m[o.table_id] = (m[o.table_id] || 0) + (o.order_guests?.length || 0); });
     setComensales(m);
+    const pc: Record<string, number> = {};
+    (data || []).forEach((o: any) => { if (o.table_id) pc[o.table_id] = (pc[o.table_id] || 0) + (o.order_batches || []).filter((b: any) => b.status === 'ENVIADO').length; });
+    setPorComenzar(pc);
   };
   useEffect(() => {
     cargarComensales();
     const ch = supabase.channel('plan-comensales-' + restaurantId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'order_guests' }, () => cargarComensales())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'order_batches' }, () => cargarComensales())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `restaurant_id=eq.${restaurantId}` }, () => cargarComensales())
       .subscribe();
     return () => { supabase.removeChannel(ch); };
@@ -227,6 +233,8 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
     const isSel = selTable === t.id;
     const g = mesaGeom(pl.shape, Math.max(1, Math.min(t.capacity || 1, 14)));
     const ocupadas = Math.min(comensales[t.id] || 0, g.sillas.length);
+    const pendientes = porComenzar[t.id] || 0;
+    const llama = !editing && (pendientes > 0 || alerts.has(t.id));
     const common = {
       fill: occ ? '#c2561a' : '#ffffff',
       stroke: isSel ? '#3b2820' : occ ? '#c2561a' : '#dc6e2d',
@@ -236,13 +244,12 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
       <g key={t.id} transform={`translate(${pl.x} ${pl.y})`} style={{ cursor: editing ? 'grab' : 'pointer' }}
         onPointerDown={e => { setSelTable(t.id); setSelItem(null); startDrag(e, { kind: 'table', id: t.id, dx: toSvg(e).x - pl.x, dy: toSvg(e).y - pl.y }); }}
         onClick={() => { if (editing || !(occ || alerts.has(t.id))) return; if (onOpenTable) { setAlerts(prev => { const n = new Set(prev); n.delete(t.id); return n; }); onOpenTable(t.id); } else openDetail(t.id); }}>
-        {alerts.has(t.id) && !editing && (
+        {(alerts.has(t.id) || pendientes > 0) && !editing && (
           <>
-            <circle r={g.ext} fill="none" stroke="#dc6e2d" strokeWidth={4}>
+            <circle r={g.ext} fill="none" stroke="#dc2626" strokeWidth={4}>
               <animate attributeName="r" values={`${g.ext};${g.ext + 26};${g.ext}`} dur="1.4s" repeatCount="indefinite" />
               <animate attributeName="opacity" values="0.9;0;0.9" dur="1.4s" repeatCount="indefinite" />
             </circle>
-            <g transform={`translate(${g.ext - 4} ${-g.ext + 4})`}><circle r={13} fill="#dc6e2d" stroke="#fff" strokeWidth={2} /><text textAnchor="middle" dy="0.35em" fontSize={13} fontWeight={700} fill="#fff">!</text></g>
           </>
         )}
         {g.sillas.map((c, k) => (
@@ -251,8 +258,22 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
             <rect x={-10} y={-9} width={20} height={5} rx={2.5} fill={k < ocupadas ? '#a52f2f' : '#a79e95'} />
           </g>
         ))}
-        {pl.shape === 'round' ? <circle r={g.r} {...common} /> : <rect x={-g.w / 2} y={-g.h / 2} width={g.w} height={g.h} rx={12} {...common} />}
+        {pl.shape === 'round'
+          ? <circle r={g.r} {...common}>{llama && <animate attributeName="fill" values={`${common.fill};#ef4444;${common.fill}`} dur="1.2s" repeatCount="indefinite" />}</circle>
+          : <rect x={-g.w / 2} y={-g.h / 2} width={g.w} height={g.h} rx={12} {...common}>{llama && <animate attributeName="fill" values={`${common.fill};#ef4444;${common.fill}`} dur="1.2s" repeatCount="indefinite" />}</rect>}
         <text textAnchor="middle" dy="0.35em" fontSize={20} fontWeight={700} fill={occ ? '#fff' : '#3b2820'} style={{ pointerEvents: 'none' }}>{t.table_number}</text>
+        {llama && (
+          <g transform={`translate(${-g.w / 2 + 2} ${-g.h / 2 + 2})`} style={{ pointerEvents: 'none' }}>
+            <circle r={13} fill="#ef4444" opacity={0.75}>
+              <animate attributeName="r" values="13;24;13" dur="1.2s" repeatCount="indefinite" />
+              <animate attributeName="opacity" values="0.75;0;0.75" dur="1.2s" repeatCount="indefinite" />
+            </circle>
+            <circle r={13} fill="#dc2626" stroke="#fff" strokeWidth={2}>
+              <animate attributeName="opacity" values="1;0.65;1" dur="1.2s" repeatCount="indefinite" />
+            </circle>
+            <text textAnchor="middle" dy="0.35em" fontSize={13} fontWeight={800} fill="#fff">{pendientes > 0 ? pendientes : '!'}</text>
+          </g>
+        )}
       </g>
     );
   };
