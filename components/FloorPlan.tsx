@@ -282,13 +282,13 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
           {logoUrl
             ? <img src={logoUrl} alt={restaurantName || 'Logo del local'} className="w-14 h-14 rounded-full object-cover border border-gray-100 shrink-0" />
             : restaurantName ? <span className="text-gray-400 text-lg shrink-0">{restaurantName}</span> : null}
-          <h1 className="text-2xl font-medium text-gray-900">Plano del salón</h1>
         </div>
         <button onClick={() => { if (editing) cancel(); onExit(); }} className={btn + ' flex items-center gap-1'}><X size={14} /> Salir del plano</button>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-medium text-gray-900 mr-2">Plano del salón</h1>
         {!editing ? (
-          <button onClick={() => setEditing(true)} className="flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium"><Pencil size={16} /> Editar plano</button>
+          <button onClick={() => setEditing(true)} className={btn + ' flex items-center gap-2'}><Pencil size={14} /> Editar plano</button>
         ) : (
           <>
             <button onClick={save} disabled={saving} className="flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium">{saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Guardar plano</button>
