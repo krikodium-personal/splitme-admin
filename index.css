@@ -131,3 +131,26 @@
 .tema-oscuro .bg-amber-50\/80, .tema-oscuro .bg-amber-50\/60 { background-color: rgba(245,158,11,.14); }
 .tema-oscuro .bg-gray-50\/50, .tema-oscuro .bg-gray-50\/80, .tema-oscuro .bg-gray-50\/30, .tema-oscuro .bg-slate-50\/50,
 .tema-oscuro .hover\:bg-gray-50\/50:hover { background-color: rgba(148,163,184,.08); }
+
+/* ===== Hover visible en modo oscuro (las sombras no se notan sobre fondo oscuro) ===== */
+.tema-oscuro .hover\:border-indigo-100:hover,
+.tema-oscuro .hover\:border-indigo-200:hover,
+.tema-oscuro .group:hover .group-hover\:border-indigo-200 { border-color: #6366f1; }
+.tema-oscuro .hover\:border-indigo-300:hover,
+.tema-oscuro .hover\:border-indigo-400:hover { border-color: #818cf8; }
+.tema-oscuro .hover\:border-gray-300:hover { border-color: #64748b; }
+.tema-oscuro .hover\:border-emerald-100:hover { border-color: #10b981; }
+.tema-oscuro .hover\:border-amber-100:hover { border-color: #f59e0b; }
+/* Tarjetas clickeables: se aclaran y brillan en índigo */
+.tema-oscuro .hover\:shadow-2xl:hover,
+.tema-oscuro .hover\:shadow-xl:hover,
+.tema-oscuro .hover\:shadow-lg:hover {
+  background-color: #1a2635;
+  box-shadow: 0 0 0 1px rgba(129,140,248,.55), 0 12px 32px -8px rgba(99,102,241,.45);
+}
+.tema-oscuro .hover\:shadow-md:hover { box-shadow: 0 0 0 1px rgba(129,140,248,.4), 0 6px 18px -6px rgba(99,102,241,.4); }
+.tema-oscuro .group:hover .group-hover\:text-indigo-600 { color: #c7d2fe; }
+/* Filas y botones neutros: el hover se nota más */
+.tema-oscuro .hover\:bg-gray-50:hover { background-color: #19232f; }
+.tema-oscuro .hover\:bg-gray-100:hover { background-color: #263243; }
+.tema-oscuro .hover\:bg-indigo-50:hover { background-color: #272c58; }
