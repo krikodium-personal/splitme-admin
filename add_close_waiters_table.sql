@@ -1,0 +1,3 @@
+-- Migración cerrar_tabla_waiters (ya aplicada)
+-- Quitó la policy pública "Permitir gestion total de meseros" (cualquiera podía crear, editar o borrar meseros y leer email/user_id).
+-- Ahora: administradores gestionan los meseros de su local (private.can_manage_restaurant); anon solo lee columnas públicas.
