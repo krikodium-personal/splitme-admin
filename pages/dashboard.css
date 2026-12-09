@@ -32,12 +32,12 @@
   gap: 32px;
 }
 .tema-oscuro .gdash {
-  --gd-bg: #0f161e;
-  --gd-surface: #131c27;
-  --gd-border: #1c2634;
-  --gd-line: #263243;
-  --gd-text: #e6ebf1;
-  --gd-muted: #9aa7b5;
+  --gd-bg: #150e0a;
+  --gd-surface: #211611;
+  --gd-border: #2e211a;
+  --gd-line: #3b2820;
+  --gd-text: #efe6db;
+  --gd-muted: #b3a392;
   --gd-accent-soft: rgba(220, 110, 45, 0.2);
   --gd-gold-soft: rgba(232, 176, 75, 0.14);
   --gd-shadow: rgba(0, 0, 0, 0.4) 0px 2px 8px 0px;
