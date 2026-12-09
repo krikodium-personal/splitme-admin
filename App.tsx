@@ -27,8 +27,8 @@ import PromotionsPage from './pages/PromotionsPage';
 import AiAnalysisPage from './pages/AiAnalysisPage';
 import { Restaurant, Profile, setGlobalRestaurant, CURRENT_RESTAURANT } from './types';
 import { isSupabaseConfigured, supabase } from './supabase';
-import logoClaro from './assets/gustati-horizontal-slogan-claro.svg';
-import logoOscuro from './assets/gustati-horizontal-slogan-oscuro.svg';
+import logoClaro from './assets/gustati-horizontal-compacto-claro.svg';
+import logoOscuro from './assets/gustati-horizontal-compacto-oscuro.svg';
 
 interface PaymentToast {
   id: string;
@@ -611,7 +611,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
             <img
               src={oscuro ? logoOscuro : logoClaro}
               alt="Gustati.app — Pide, comparte y disfruta"
-              className="hidden lg:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-12 w-auto pointer-events-none select-none"
+              className="hidden lg:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-10 w-auto pointer-events-none select-none"
             />
             <div className="flex items-center gap-3">
               <button
