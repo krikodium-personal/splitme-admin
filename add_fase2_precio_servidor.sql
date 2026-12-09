@@ -1,0 +1,7 @@
+-- Fase 2 (parte precio): el precio unitario de los platos de un comensal sin sesión (anon) lo calcula el servidor.
+-- Ya aplicada en producción como migración `fase2_precio_en_el_servidor`.
+-- Reversión: drop trigger trg_order_items_a_server_price on public.order_items;
+--            drop function public.trg_order_items_a_server_price(); drop function private.compute_item_price(uuid,uuid,jsonb,jsonb);
+-- Reglas: base = precio del local (menu_item_locales) o del plato; si hay opción "replace" elegida, reemplaza la base;
+-- las opciones "add" (por id o por nombre en extras) se suman. Staff (no anon) conserva el precio que envía.
+-- El trigger de promociones (trg_order_items_promo_*) corre después y aplica la promo sobre este precio.
