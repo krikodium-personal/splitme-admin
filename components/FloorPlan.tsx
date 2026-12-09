@@ -84,6 +84,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
   const [detailTable, setDetailTable] = useState<string | null>(null);
   const [detail, setDetail] = useState<any[] | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [comensales, setComensales] = useState<Record<string, number>>({});
   const tablesRef = useRef(tables);
   tablesRef.current = tables;
 
@@ -97,6 +98,24 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
         const { data } = await (supabase as any).from('orders').select('table_id').eq('id', pl.new.order_id).eq('restaurant_id', restaurantId).maybeSingle();
         marcar(data?.table_id);
       })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [restaurantId]);
+
+  // Comensales reales sentados: los de la cuenta abierta de cada mesa
+  const cargarComensales = async () => {
+    const { data } = await (supabase as any).from('orders')
+      .select('table_id, order_guests(id)')
+      .eq('restaurant_id', restaurantId).in('status', ['ABIERTO', 'SOLICITADO']);
+    const m: Record<string, number> = {};
+    (data || []).forEach((o: any) => { if (o.table_id) m[o.table_id] = (m[o.table_id] || 0) + (o.order_guests?.length || 0); });
+    setComensales(m);
+  };
+  useEffect(() => {
+    cargarComensales();
+    const ch = supabase.channel('plan-comensales-' + restaurantId)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'order_guests' }, () => cargarComensales())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `restaurant_id=eq.${restaurantId}` }, () => cargarComensales())
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [restaurantId]);
@@ -205,8 +224,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
     const occ = t.status === 'Ocupada';
     const isSel = selTable === t.id;
     const g = mesaGeom(pl.shape, Math.max(1, Math.min(t.capacity || 1, 14)));
-    // Más adelante: comensales reales sentados (sillas en rojo); por ahora todas libres
-    const ocupadas = 0;
+    const ocupadas = Math.min(comensales[t.id] || 0, g.sillas.length);
     const common = {
       fill: occ ? '#c2561a' : '#ffffff',
       stroke: isSel ? '#3b2820' : occ ? '#c2561a' : '#dc6e2d',
@@ -381,7 +399,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
               <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
                 <div>
                   <h3 className="text-xl font-medium text-gray-900">Mesa {t?.table_number}</h3>
-                  <p className="text-sm text-gray-500">{waiterName(t?.waiter_id ?? null) ? 'Mesero ' + waiterName(t?.waiter_id ?? null) : 'Sin mesero asignado'} · {t?.capacity} personas</p>
+                  <p className="text-sm text-gray-500">{waiterName(t?.waiter_id ?? null) ? 'Mesero ' + waiterName(t?.waiter_id ?? null) : 'Sin mesero asignado'} · {comensales[detailTable] ?? 0} de {t?.capacity} lugares ocupados</p>
                 </div>
                 <button className={btn} onClick={() => setDetailTable(null)}><X size={14} /></button>
               </div>
