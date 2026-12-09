@@ -394,6 +394,9 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
     </>
   );
 
+  // En el panel global del super admin hay un único enlace («Inicio»): se oculta la barra lateral y el contenido ocupa todo el ancho.
+  const sinBarra = isSuper && !managedId;
+
   const renderNav = (close?: () => void) =>
     isSuper ? (
       <>
@@ -528,7 +531,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
       </aside>
 
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        <aside className="w-64 shrink-0 bg-white border-r border-gray-100 hidden md:flex flex-col p-6 overflow-y-auto">
+        {!sinBarra && <aside className="w-64 shrink-0 bg-white border-r border-gray-100 hidden md:flex flex-col p-6 overflow-y-auto">
           <div className="flex items-center space-x-3 mb-10 min-w-0">
             {restaurant?.logo_url ? (
               <div className="w-[100px] h-[100px] rounded-full overflow-hidden bg-gray-100 shrink-0 flex items-center justify-center border border-gray-100">
@@ -548,14 +551,14 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
             <LogOut size={20} />
             <span className="font-medium text-sm">Salir</span>
           </button>
-        </aside>
+        </aside>}
 
         <main className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden">
           <header className="shrink-0 bg-white border-b border-gray-100 px-4 md:px-8 py-4 z-40 flex items-center justify-between">
             <div className="flex items-center gap-3 md:gap-2">
               <button
                 onClick={() => setIsMobileMenuOpen(true)}
-                className="md:hidden p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                className={`${sinBarra ? 'hidden' : 'md:hidden'} p-2 hover:bg-gray-100 rounded-lg transition-colors`}
                 aria-label="Abrir menú"
               >
                 <Menu size={24} className="text-gray-700" />
@@ -572,6 +575,16 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
               >
                 {oscuro ? <Sun size={20} /> : <Moon size={20} />}
               </button>
+              {sinBarra && (
+                <button
+                  onClick={handleLogout}
+                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-500 hover:text-red-500"
+                  aria-label="Salir"
+                  title="Salir"
+                >
+                  <LogOut size={20} />
+                </button>
+              )}
               <div className="text-right hidden sm:block">
                 <p className="text-xs font-bold text-gray-800">{profile?.full_name}</p>
                 <p className="text-[10px] text-gray-400 uppercase font-black">{profile?.role}</p>
