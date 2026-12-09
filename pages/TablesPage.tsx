@@ -317,7 +317,7 @@ const TablesPage: React.FC = () => {
           <div className="max-w-sm w-full animate-in zoom-in-95 duration-300">
              <div ref={qrCardRef} className="bg-white p-10 rounded-[3rem] text-center shadow-2xl">
                 <div className="mb-6 flex justify-center">
-                   <div className="w-16 h-16 bg-indigo-600 rounded-2xl flex items-center justify-center text-white font-black text-2xl shadow-xl shadow-indigo-200">S</div>
+                   <div className="w-16 h-16 bg-indigo-600 rounded-2xl flex items-center justify-center text-white font-black text-2xl shadow-xl shadow-indigo-200">G</div>
                 </div>
                 <h3 className="text-2xl font-black text-gray-900 mb-1 leading-tight">{CURRENT_RESTAURANT?.name}</h3>
                 <p className="text-[10px] font-black uppercase tracking-[0.3em] text-indigo-500 mb-8">Escanear para Pedir</p>

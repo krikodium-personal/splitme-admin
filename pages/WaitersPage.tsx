@@ -622,7 +622,7 @@ const WaitersPage: React.FC = () => {
                 </div>
 
                 <div className="pt-4 border-t border-gray-100 space-y-4">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-indigo-500 ml-1">Acceso app Splitme Meseros</p>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-indigo-500 ml-1">Acceso app Gustati Meseros</p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-1.5">
                       <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1 flex items-center gap-2">

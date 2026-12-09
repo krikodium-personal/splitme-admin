@@ -91,9 +91,9 @@ const LoginPage: React.FC = () => {
       <div className="w-full max-w-md z-10 animate-in fade-in zoom-in-95 duration-700">
         <div className="flex flex-col items-center mb-10">
           <div className="w-16 h-16 bg-indigo-600 rounded-[1.5rem] flex items-center justify-center text-white font-black text-3xl shadow-2xl shadow-indigo-500/20 mb-6">
-            S
+            G
           </div>
-          <h1 className="text-4xl font-black text-white tracking-tighter text-center">Splitme <span className="text-indigo-500">Admin</span></h1>
+          <h1 className="text-4xl font-black text-white tracking-tighter text-center">Gustati <span className="text-indigo-500">Admin</span></h1>
           <p className="text-gray-500 text-sm mt-2 font-medium tracking-tight uppercase tracking-widest text-[10px]">Gestión de Ecosistemas Gastronómicos</p>
         </div>
 
@@ -181,7 +181,7 @@ const LoginPage: React.FC = () => {
         </div>
         
         <p className="text-center text-gray-700 text-[10px] font-black mt-10 uppercase tracking-widest">
-          © 2026 Splitme Platform
+          © 2026 Gustati Platform
         </p>
       </div>
     </div>

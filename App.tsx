@@ -541,8 +541,8 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
               </div>
             ) : (
               <>
-                <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg shrink-0">S</div>
-                <span className="text-xl font-bold text-gray-800 tracking-tight">Splitme</span>
+                <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg shrink-0">G</div>
+                <span className="text-xl font-bold text-gray-800 tracking-tight">Gustati</span>
               </>
             )}
           </div>
@@ -578,8 +578,8 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
               </div>
             ) : (
               <>
-                <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg shrink-0">S</div>
-                <span className="text-xl font-bold text-gray-800 tracking-tight">Splitme</span>
+                <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg shrink-0">G</div>
+                <span className="text-xl font-bold text-gray-800 tracking-tight">Gustati</span>
               </>
             )}
           </div>
@@ -649,7 +649,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
       </div>
 
       <footer className="py-3 text-center text-xs text-gray-400 border-t border-gray-100 bg-white">
-        Powered by Splitme <span className="text-gray-300 ml-1">· v{import.meta.env.VITE_APP_VERSION ?? '1.0.0'}</span>
+        Powered by Gustati <span className="text-gray-300 ml-1">· v{import.meta.env.VITE_APP_VERSION ?? '1.0.0'}</span>
       </footer>
     </div>
   );

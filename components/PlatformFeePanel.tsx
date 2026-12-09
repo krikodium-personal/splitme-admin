@@ -29,7 +29,7 @@ const emptyTier = (): PlatformFeeTier => ({
 export const PlatformFeePanel: React.FC<Props> = ({
   restaurantId = null,
   editable = false,
-  title = 'Comisión SplitMe',
+  title = 'Comisión Gustati',
   subtitle = 'Liquidación aparte con el local. No se descuenta en Mercado Pago.',
 }) => {
   const [tiers, setTiers] = useState<PlatformFeeTier[]>([]);

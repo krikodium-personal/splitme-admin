@@ -351,12 +351,12 @@ const RestaurantDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true
         </div>
       </div>
 
-      {/* Comisión SplitMe — tramos por volumen (liquidación aparte) */}
+      {/* Comisión Gustati — tramos por volumen (liquidación aparte) */}
       {id && isSuper && (
         <PlatformFeePanel
           restaurantId={id}
           editable
-          title="Comisión SplitMe"
+          title="Comisión Gustati"
           subtitle="Tramos por volumen del mes. Se liquida aparte con el local; no se descuenta en Mercado Pago."
         />
       )}
