@@ -389,9 +389,14 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
   }, [restaurant?.id]); // Solo ejecutar cuando cambia el ID del restaurante, no el objeto completo
 
   // Enlaces de administración de un restaurante (los mismos para su admin y para el super admin que lo administra)
+  const grupoNav = (titulo: string) => (
+    <div className="px-4 pt-5 pb-1 text-xs text-gray-400 truncate">{titulo}</div>
+  );
   const restaurantNav = (close?: () => void) => (
     <>
       <SidebarLink to="/" icon={LayoutDashboard} label="Dashboard" onMobileClick={close} />
+
+      {grupoNav('Salón')}
       <SidebarLink
         to="/orders"
         icon={ShoppingBag}
@@ -403,16 +408,23 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
         }}
         onMobileClick={close}
       />
+      <SidebarLink to="/tables" icon={Grid} label="Mesas" onMobileClick={close} />
+      <SidebarLink to="/waiters" icon={Users} label="Meseros" onMobileClick={close} />
+
+      {grupoNav('Productos')}
+      {!menuCentral && <SidebarLink to="/create" icon={PlusCircle} label="Añadir producto" onMobileClick={close} />}
+      {!menuCentral && <SidebarLink to="/menu-structure" icon={FolderTree} label="Estructura del menú" onMobileClick={close} />}
       <SidebarLink to="/menu" icon={List} label="Productos" onMobileClick={close} />
       <SidebarLink to="/banners" icon={Image} label="Banners" onMobileClick={close} />
       <SidebarLink to="/promotions" icon={Percent} label="Promociones" onMobileClick={close} />
-      <SidebarLink to="/tables" icon={Grid} label="Mesas" onMobileClick={close} />
-      <SidebarLink to="/waiters" icon={Users} label="Meseros" onMobileClick={close} />
+
+      {grupoNav('Estadísticas')}
       <SidebarLink to="/feedback" icon={BarChart3} label="Calidad" onMobileClick={close} />
       <SidebarLink to="/ai-analysis" icon={BrainCircuit} label="Análisis AI" onMobileClick={close} />
-      {!menuCentral && <SidebarLink to="/create" icon={PlusCircle} label="Añadir" onMobileClick={close} />}
-      {!menuCentral && <SidebarLink to="/menu-structure" icon={FolderTree} label="Estructura menú" onMobileClick={close} />}
-      <SidebarLink to="/settings" icon={Settings} label="Configuración" onMobileClick={close} />
+
+      <div className="mt-5 pt-3 border-t border-gray-100">
+        <SidebarLink to="/settings" icon={Settings} label="Configuración" onMobileClick={close} />
+      </div>
     </>
   );
 
@@ -453,7 +465,6 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
             )}
             <SidebarLink to={`/super-admin/restaurant/${managedId}`} icon={Store} label="Datos del local" onMobileClick={close} />
             {!isChainAdmin && <SidebarLink to={`/super-admin/restaurant/${managedId}/users`} icon={Users} label="Usuarios" onMobileClick={close} />}
-            <div className="px-4 pt-4 pb-1 text-[10px] font-black text-gray-300 uppercase tracking-widest">Administración</div>
             {restaurantNav(close)}
           </>
         )}
@@ -602,7 +613,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
               >
                 <Menu size={24} className="text-gray-700" />
               </button>
-              {restaurant && <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{restaurant.name}</span>}
+              {restaurant && profile?.role !== 'restaurant_admin' && <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{restaurant.name}</span>}
               {!restaurant && chainInfo && <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{chainInfo.name}</span>}
               {!restaurant && !chainInfo && profile?.role === 'super_admin' && <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-gray-200">Panel Central</span>}
             </div>
