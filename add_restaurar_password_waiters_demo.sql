@@ -1,0 +1,4 @@
+-- Migración restaurar_password_waiters_para_demos (ya aplicada), a pedido de Christian para las demos:
+-- vuelve waiters.password (texto plano) y anon/authenticated pueden leer email y password.
+-- Las contraseñas anteriores se perdieron al borrar la columna: hay que volver a cargarlas en el panel.
+-- Para cerrarlo de nuevo: alter table public.waiters drop column password; revoke select (email) on public.waiters from anon, authenticated;
