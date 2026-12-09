@@ -526,15 +526,15 @@ const OrderGroupCard: React.FC<{
               )}
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg font-black text-slate-900 tracking-tight leading-none">Mesa {order.tables?.table_number}</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-lg font-black text-slate-900 tracking-tight leading-none whitespace-nowrap">Mesa {order.tables?.table_number}</h3>
                 {isCollapsed && (
                   <>
-                    <span className="px-3 py-0.5 bg-indigo-600 text-white rounded-lg text-xs font-medium tracking-tighter shadow-sm animate-in zoom-in-95">
-                      ${orderTotal.toLocaleString('es-CL')}
+                    <span title="Total de la mesa" className="px-3 py-0.5 whitespace-nowrap bg-white text-gray-700 border border-gray-200 rounded-full text-xs font-medium tracking-tighter animate-in zoom-in-95">
+                      Total ${orderTotal.toLocaleString('es-CL')}
                     </span>
                     {!propIsClosed && !isMesaCerrada && (
-                      <span className="px-3 py-0.5 bg-red-600 text-white rounded-full text-xs font-medium tracking-tighter shadow-sm animate-in zoom-in-95">
+                      <span title={outstandingAmount > 0 ? 'Falta cobrar este monto' : 'Todo cobrado'} className={`px-3 py-0.5 whitespace-nowrap rounded-full text-xs font-medium tracking-tighter animate-in zoom-in-95 ${outstandingAmount > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}`}>
                         ${outstandingAmount.toLocaleString('es-CL')} a saldar
                       </span>
                     )}
@@ -564,7 +564,7 @@ const OrderGroupCard: React.FC<{
           <div className="flex flex-col items-end gap-2" onClick={e => e.stopPropagation()}>
             <div className="flex items-center gap-3">
               <span className={`text-[10px] font-black uppercase tracking-widest ${
-                isMesaCerrada ? 'text-emerald-600' : isMesaPagada ? 'text-blue-600' : 'text-red-600'
+                isMesaCerrada ? 'text-emerald-600' : isMesaPagada ? 'text-blue-600' : 'text-indigo-600'
               }`}>
                 {isMesaCerrada ? 'MESA CERRADA' : isMesaPagada ? 'MESA PAGADA' : isMesaListaParaCerrar ? 'LISTA PARA CERRAR' : 'MESA ABIERTA'}
               </span>
@@ -2224,7 +2224,7 @@ const OrdersPage: React.FC = () => {
             <button
               onClick={handleArchiveClosedOrders}
               disabled={archivingOrders}
-              className="px-4 h-12 bg-amber-600 text-white rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-amber-700 transition-all shadow-sm active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed flex items-center gap-2"
+              className="px-4 h-12 bg-indigo-600 text-white rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-indigo-700 transition-all shadow-sm active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed flex items-center gap-2"
             >
               {archivingOrders ? (
                 <>
