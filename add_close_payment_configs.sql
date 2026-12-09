@@ -1,0 +1,4 @@
+-- Migraciones pagos_publicos_sin_secretos y cerrar_payment_configs (ya aplicadas)
+-- payment_configs guardaba tokens de Mercado Pago y secretos de webhook legibles y editables sin sesión.
+-- Ahora: solo administradores del local (private.can_manage_restaurant). Los comensales usan
+-- public.mp_connection_status(uuid) y public.transfer_bank_data(uuid), que no devuelven tokens.

@@ -64,7 +64,7 @@ const WaitersPage: React.FC = () => {
     password: ''
   });
 
-  // Cobro de propinas: cada mesero en su alias, o un alias único del restaurante que después se reparte
+  // Cobro de propinas: cada mesero en su alias, o un alias único del local que después se reparte
   const [tipMode, setTipMode] = useState<'individual' | 'pooled'>('individual');
   const [tipPoolAlias, setTipPoolAlias] = useState('');
   const [savedTipConfig, setSavedTipConfig] = useState<{ mode: 'individual' | 'pooled'; alias: string }>({ mode: 'individual', alias: '' });
@@ -97,7 +97,7 @@ const WaitersPage: React.FC = () => {
     if (!CURRENT_RESTAURANT?.id) return;
     const alias = tipPoolAlias.trim();
     if (tipMode === 'pooled' && !alias) {
-      setTipsMessage({ type: 'error', text: 'Ingresá el alias del restaurante para recibir las propinas.' });
+      setTipsMessage({ type: 'error', text: 'Ingresá el alias del local para recibir las propinas.' });
       return;
     }
     setSavingTips(true);
@@ -114,7 +114,7 @@ const WaitersPage: React.FC = () => {
     }
     if (!data || data.length === 0) {
       // Sin permiso, la base no da error: simplemente no modifica ninguna fila
-      setTipsMessage({ type: 'error', text: 'No se pudo guardar: tu usuario no tiene permiso para modificar este restaurante.' });
+      setTipsMessage({ type: 'error', text: 'No se pudo guardar: tu usuario no tiene permiso para modificar este local.' });
       return;
     }
     setSavedTipConfig({ mode: tipMode, alias });
@@ -463,7 +463,7 @@ const WaitersPage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {([
             ['individual', 'Alias de cada mesero', 'Cada mesero comparte su propio alias y recibe las propinas de sus mesas.'],
-            ['pooled', 'Alias único del restaurante', 'Todas las propinas llegan a un mismo alias y el restaurante las divide después.'],
+            ['pooled', 'Alias único del local', 'Todas las propinas llegan a un mismo alias y el local las divide después.'],
           ] as const).map(([value, title, desc]) => (
             <button
               key={value}
@@ -485,7 +485,7 @@ const WaitersPage: React.FC = () => {
         </div>
         {tipMode === 'pooled' && (
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Alias del restaurante para propinas</label>
+            <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Alias del local para propinas</label>
             <input
               value={tipPoolAlias}
               onChange={e => { setTipPoolAlias(e.target.value); setTipsMessage(null); }}
@@ -805,7 +805,7 @@ const WaitersPage: React.FC = () => {
                   {tipMode === 'pooled' ? (
                     <div className="w-full px-4 py-2 bg-slate-50 rounded-xl border border-slate-100">
                       <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">Propinas</span>
-                      <p className="text-[11px] font-bold text-slate-500 truncate">Alias del restaurante{savedTipConfig.alias ? `: ${savedTipConfig.alias}` : ''}</p>
+                      <p className="text-[11px] font-bold text-slate-500 truncate">Alias del local{savedTipConfig.alias ? `: ${savedTipConfig.alias}` : ''}</p>
                     </div>
                   ) : waiter.alias_tip && (
                     <div className="w-full px-4 py-2 bg-emerald-50/50 rounded-xl border border-emerald-100/50">
