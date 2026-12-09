@@ -2232,7 +2232,7 @@ const OrdersPage: React.FC = () => {
               onClick={() => updateURL({ vista: 'plano' })}
               className="shrink-0 h-12 flex items-center gap-2 px-5 bg-white rounded-2xl border border-gray-100 shadow-sm font-black text-[10px] uppercase tracking-widest text-gray-600 hover:text-indigo-600"
             >
-              <MapIcon size={14} /> Ver plano del salón
+              <MapIcon size={14} /> Monitorear salón
             </button>
           )}
         </div>
