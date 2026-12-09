@@ -28,11 +28,11 @@ export function guestMessage(sel: RemovalSelection, item: string): string {
     case 'sin_stock':
       return `Lo sentimos, «${item}» se quedó sin stock y lo quitamos de tu pedido. Puedes elegir otra opción de la carta.`;
     case 'falta_ingrediente':
-      return `Nos falta un ingrediente para preparar «${item}», por eso lo quitamos de tu pedido. Disculpa las molestias; puedes elegir otro plato.`;
+      return `Nos falta un ingrediente para preparar «${item}», por eso lo quitamos de tu pedido. Puedes elegir otro plato.`;
     case 'error_pedido':
       return `Quitamos «${item}» de tu pedido por un error. Si lo quieres, puedes pedirlo de nuevo.`;
     case 'cocina_no_puede':
-      return `En este momento la cocina no puede preparar «${item}», por eso lo quitamos de tu pedido. Disculpa las molestias.`;
+      return `En este momento la cocina no puede preparar «${item}», por eso lo quitamos de tu pedido.`;
     default:
       return `Quitamos «${item}» de tu pedido: ${clean(sel.text)}.`;
   }
