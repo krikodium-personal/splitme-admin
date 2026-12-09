@@ -1,0 +1,2 @@
+-- Meseros: leer cargos de pago y confirmar cobros (migración meseros_cargos_de_pago, ya aplicada)
+-- private.is_waiter_or_manager(rid), public.waiter_order_charges(uuid[]), public.waiter_mark_guest_paid(uuid)
