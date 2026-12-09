@@ -258,6 +258,11 @@ const WaitersPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const pwd = formData.password?.trim() || '';
+    if (pwd && pwd.length < 6) {
+      alert('La contraseña debe tener al menos 6 caracteres. No se guardó nada.');
+      return;
+    }
     if (!formData.full_name || !formData.nickname || !CURRENT_RESTAURANT?.id) return;
 
     setSubmitting(true);
@@ -338,7 +343,7 @@ const WaitersPage: React.FC = () => {
         try {
           await handleCreateWaiterAuth(waiterId, formData.email.trim(), formData.password);
         } catch (authErr: any) {
-          alert(`Mesero guardado correctamente, pero no se pudieron crear las credenciales de acceso: ${authErr.message}. Ejecuta add_waiter_credentials_columns.sql en Supabase y despliega la Edge Function create-waiter-auth.`);
+          alert(`Mesero guardado, pero NO se actualizó su acceso a la app: ${authErr.message}. Con esta contraseña el mesero todavía no puede ingresar.`);
         }
       }
 
