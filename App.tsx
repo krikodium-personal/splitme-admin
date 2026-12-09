@@ -82,7 +82,9 @@ const writeManagedId = (id: string) => { try { sessionStorage.setItem(MANAGED_KE
 
 const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, restaurant: Restaurant | null }> = ({ children, profile, restaurant: ownRestaurant }) => {
   const location = useLocation();
-  const isSuper = profile?.role === 'super_admin';
+  // Administrador a nivel restaurante: ve todos los locales de su restaurante, pero no el panel global
+  const isChainAdmin = profile?.role === 'restaurant_admin' && !!profile.chain_id && !profile.restaurant_id;
+  const isSuper = profile?.role === 'super_admin' || isChainAdmin;
   const restaurantIdFromPath = location.pathname.match(/^\/super-admin\/restaurant\/([^/]+)/)?.[1];
   // El super admin ve las pantallas del restaurante fuera de /super-admin (rutas /orders, /menu, ...)
   const isRestaurantRoute = isSuper && !location.pathname.startsWith('/super-admin');
@@ -409,14 +411,14 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
   );
 
   // En el panel global del super admin hay un único enlace («Inicio»): se oculta la barra lateral y el contenido ocupa todo el ancho.
-  const sinBarra = isSuper && !managedId && !chainIdFromPath;
+  const sinBarra = isSuper && !isChainAdmin && !managedId && !chainIdFromPath;
   const menuCentral = !!restaurant?.chains?.menu_mode && restaurant.chains.menu_mode !== 'per_local';
 
   const chainNav = (close?: () => void) => (
     <>
-      <SidebarLink to="/super-admin" icon={Globe} label="Inicio" onMobileClick={close} />
+      {!isChainAdmin && <SidebarLink to="/super-admin" icon={Globe} label="Inicio" onMobileClick={close} />}
       <div className="px-4 py-2 mt-4 text-xs font-black text-gray-400 uppercase tracking-widest truncate">{chainInfo?.name || 'Cargando...'}</div>
-      <SidebarLink to={`/super-admin/chain/${chainIdFromPath}`} icon={Store} label="Locales y modo de menú" onMobileClick={close} />
+      <SidebarLink to={`/super-admin/chain/${chainIdFromPath}`} icon={Store} label={isChainAdmin ? 'Resumen y locales' : 'Locales y modo de menú'} onMobileClick={close} />
       <div className="px-4 pt-4 pb-1 text-[10px] font-black text-gray-300 uppercase tracking-widest">Del restaurante</div>
       <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/banners`} icon={Image} label="Banners" onMobileClick={close} />
       <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/promotions`} icon={Percent} label="Promociones" onMobileClick={close} />
@@ -434,7 +436,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
   const renderNav = (close?: () => void) =>
     isSuper && chainIdFromPath && !managedId ? chainNav(close) : isSuper ? (
       <>
-        <SidebarLink to="/super-admin" icon={Globe} label="Inicio" onMobileClick={close} />
+        {!isChainAdmin && <SidebarLink to="/super-admin" icon={Globe} label="Inicio" onMobileClick={close} />}
         {managedId && (
           <>
             <div className="px-4 py-2 mt-4 text-xs font-black text-gray-400 uppercase tracking-widest truncate">
@@ -444,7 +446,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
               <SidebarLink to={`/super-admin/chain/${selectedRestaurant.chain_id}`} icon={Globe} label={`Locales de ${selectedRestaurant.chains?.name || 'restaurante'}`} onMobileClick={close} />
             )}
             <SidebarLink to={`/super-admin/restaurant/${managedId}`} icon={Store} label="Datos del local" onMobileClick={close} />
-            <SidebarLink to={`/super-admin/restaurant/${managedId}/users`} icon={Users} label="Usuarios" onMobileClick={close} />
+            {!isChainAdmin && <SidebarLink to={`/super-admin/restaurant/${managedId}/users`} icon={Users} label="Usuarios" onMobileClick={close} />}
             <div className="px-4 pt-4 pb-1 text-[10px] font-black text-gray-300 uppercase tracking-widest">Administración</div>
             {restaurantNav(close)}
           </>
@@ -720,17 +722,17 @@ const App: React.FC = () => {
           profile ? (
             <Layout profile={profile} restaurant={restaurant}>
               <Routes>
-                {profile.role === 'super_admin' ? (
+                {profile.role === 'super_admin' || (profile.role === 'restaurant_admin' && !!profile.chain_id && !profile.restaurant_id) ? (
                   <>
-                    <Route path="/super-admin" element={<SuperAdminPage />} />
-                    <Route path="/super-admin/chain/:chainId" element={<ChainDetailsPage />} />
+                    <Route path="/super-admin" element={profile.role === 'super_admin' ? <SuperAdminPage /> : <Navigate to={`/super-admin/chain/${profile.chain_id}`} />} />
+                    <Route path="/super-admin/chain/:chainId" element={<ChainDetailsPage isSuper={profile.role === 'super_admin'} />} />
                     <Route path="/super-admin/chain/:chainId/menu" element={<MenuListPage />} />
                     <Route path="/super-admin/chain/:chainId/create" element={<CreateItemPage />} />
                     <Route path="/super-admin/chain/:chainId/edit/:id" element={<CreateItemPage />} />
                     <Route path="/super-admin/chain/:chainId/menu-structure" element={<ManagedMenuStructurePage />} />
                     <Route path="/super-admin/chain/:chainId/banners" element={<BannersPage />} />
                     <Route path="/super-admin/chain/:chainId/promotions" element={<PromotionsPage />} />
-                    <Route path="/super-admin/restaurant/:id" element={<RestaurantDetailsPage />} />
+                    <Route path="/super-admin/restaurant/:id" element={<RestaurantDetailsPage isSuper={profile.role === 'super_admin'} />} />
                     <Route path="/super-admin/restaurant/:id/users" element={<RestaurantUsersPage />} />
                     {/* Pantallas de administración del restaurante que el super admin está administrando */}
                     <Route path="/" element={<DashboardPage />} />
@@ -746,7 +748,7 @@ const App: React.FC = () => {
                     <Route path="/ai-analysis" element={<AiAnalysisPage />} />
                     <Route path="/menu-structure" element={<ManagedMenuStructurePage />} />
                     <Route path="/settings" element={<ManagedSettingsPage />} />
-                    <Route path="*" element={<Navigate to="/super-admin" />} />
+                    <Route path="*" element={<Navigate to={profile.role === 'super_admin' ? '/super-admin' : `/super-admin/chain/${profile.chain_id}`} />} />
                   </>
                 ) : (
                   <>

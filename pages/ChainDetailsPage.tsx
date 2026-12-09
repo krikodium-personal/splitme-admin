@@ -1,12 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Store, Plus, MapPin, Key, ExternalLink, Loader2, CheckCircle2, AlertTriangle, Save, X } from 'lucide-react';
-import { supabase } from '../supabase';
+import { ArrowLeft, Store, Plus, MapPin, Key, ExternalLink, Loader2, CheckCircle2, AlertTriangle, Save, X, Trash2, Users, TrendingUp, ShoppingBag } from 'lucide-react';
+import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '../supabase';
 import { Chain, MenuMode, MENU_MODES, Restaurant } from '../types';
 import NewRestaurantModal from '../components/NewRestaurantModal';
 
 // Restaurante (cadena): sus datos, el modo de menú y la lista de locales.
-const ChainDetailsPage: React.FC = () => {
+const PERIODS = [
+  { key: '7', label: '7 días', days: 7 },
+  { key: '30', label: '30 días', days: 30 },
+  { key: '365', label: 'Año', days: 365 },
+];
+const money = (n: number) => `$${Math.round(n).toLocaleString('es-AR')}`;
+
+// Solo el super admin cambia el modo de menú, crea o borra locales y administra a los administradores del restaurante.
+const ChainDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true }) => {
   const { chainId } = useParams<{ chainId: string }>();
   const navigate = useNavigate();
 
@@ -18,9 +26,91 @@ const ChainDetailsPage: React.FC = () => {
   const [menuMode, setMenuMode] = useState<MenuMode>('per_local');
   const [saving, setSaving] = useState(false);
   const [confirmMode, setConfirmMode] = useState(false);
+  const [period, setPeriod] = useState('30');
+  const [summary, setSummary] = useState<Record<string, { closed: number; sales: number; open: number }>>({});
+  const [admins, setAdmins] = useState<any[]>([]);
+  const [showAdminForm, setShowAdminForm] = useState(false);
+  const [adminBusy, setAdminBusy] = useState(false);
+  const [adminError, setAdminError] = useState<string | null>(null);
+  const [toDelete, setToDelete] = useState<{ kind: 'local' | 'chain'; id: string; name: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => { if (chainId) load(); }, [chainId]);
+  useEffect(() => {
+    if (!chainId) return;
+    const days = PERIODS.find(p => p.key === period)!.days;
+    const from = new Date(Date.now() - days * 86400000).toISOString();
+    (supabase as any).rpc('chain_sales_summary', { p_chain: chainId, p_from: from }).then(({ data }: any) => {
+      const m: Record<string, { closed: number; sales: number; open: number }> = {};
+      (data || []).forEach((r: any) => { m[r.restaurant_id] = { closed: Number(r.closed_orders), sales: Number(r.sales), open: Number(r.open_orders) }; });
+      setSummary(m);
+    });
+  }, [chainId, period]);
+  const loadAdmins = async () => {
+    if (!isSuper || !chainId) return;
+    const { data } = await (supabase as any).from('profiles').select('id, full_name').eq('chain_id', chainId).is('restaurant_id', null).order('full_name');
+    setAdmins(data || []);
+  };
+  useEffect(() => { loadAdmins(); }, [chainId, isSuper]);
+
+  const createAdmin = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = e.currentTarget;
+    const email = (f.elements.namedItem('email') as HTMLInputElement).value.trim();
+    const password = (f.elements.namedItem('password') as HTMLInputElement).value;
+    const full_name = (f.elements.namedItem('full_name') as HTMLInputElement).value.trim();
+    if (!email || password.length < 6) { setAdminError('Escribe un correo y una contraseña de al menos 6 caracteres.'); return; }
+    if (locales.length === 0) { setAdminError('Primero crea al menos un local.'); return; }
+    setAdminBusy(true); setAdminError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/create-admin-user`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY },
+        body: JSON.stringify({ email, password, full_name: full_name || null, restaurant_id: locales[0].id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data?.error) { setAdminError(data?.error || `Error ${res.status}`); return; }
+      // El usuario se crea ligado a un local; se pasa a nivel restaurante (ve todos sus locales)
+      const uid = data?.user?.id || data?.user_id || data?.id;
+      const q = (supabase as any).from('profiles').update({ restaurant_id: null, chain_id: chain!.id });
+      const { error } = uid ? await q.eq('id', uid) : await q.eq('full_name', full_name).eq('restaurant_id', locales[0].id);
+      if (error) { setAdminError(`El usuario se creó, pero no se pudo pasar a nivel restaurante: ${error.message}`); return; }
+      setShowAdminForm(false);
+      loadAdmins();
+    } catch (err: any) {
+      setAdminError(err?.message || 'No se pudo crear el administrador.');
+    } finally { setAdminBusy(false); }
+  };
+
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    setDeleting(true); setDeleteError(null);
+    const db = supabase as any;
+    if (toDelete.kind === 'local') {
+      const [a, b] = await Promise.all([
+        db.from('orders').select('id', { count: 'exact', head: true }).eq('restaurant_id', toDelete.id),
+        db.from('orders_archive').select('id', { count: 'exact', head: true }).eq('restaurant_id', toDelete.id),
+      ]);
+      if ((a.count || 0) + (b.count || 0) > 0) {
+        setDeleting(false);
+        setDeleteError('Este local tiene pedidos registrados y no se puede borrar sin perder su historial de ventas.');
+        return;
+      }
+    }
+    const { data: removed, error } = await db.from(toDelete.kind === 'local' ? 'restaurants' : 'chains').delete().eq('id', toDelete.id).select('id');
+    setDeleting(false);
+    if (error) {
+      setDeleteError((error.code === '23503' || /foreign key/i.test(error.message || '')) ? 'Tiene usuarios u otros datos asociados que hay que quitar antes de borrarlo.' : (error.message || 'No se pudo borrar.'));
+      return;
+    }
+    if (!removed || removed.length === 0) { setDeleteError('No se pudo borrar: no tienes permiso para hacerlo.'); return; }
+    if (toDelete.kind === 'chain') { navigate('/super-admin'); return; }
+    setToDelete(null);
+    load();
+  };
 
   const load = async () => {
     // El cliente tipado de Supabase aún no conoce la tabla chains
@@ -93,10 +183,31 @@ const ChainDetailsPage: React.FC = () => {
         </div>
       )}
 
+      {toDelete && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md bg-white rounded-[2rem] p-8 shadow-2xl border border-gray-100">
+            <div className="flex items-start gap-4">
+              <div className="w-12 h-12 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center shrink-0"><Trash2 size={24} /></div>
+              <div>
+                <h3 className="text-xl font-black text-gray-900">{toDelete.kind === 'local' ? '¿Borrar este local?' : '¿Borrar este restaurante?'}</h3>
+                <p className="text-sm text-gray-600 mt-2">Vas a borrar <strong>{toDelete.name}</strong>. {toDelete.kind === 'local' ? 'Se eliminan también sus mesas, meseros y menú propio.' : 'Solo se puede borrar si no tiene locales.'} Esta acción no se puede deshacer.</p>
+                {deleteError && <p className="text-sm text-rose-600 font-bold mt-3">{deleteError}</p>}
+              </div>
+            </div>
+            <div className="flex gap-3 mt-8">
+              <button onClick={() => { setToDelete(null); setDeleteError(null); }} className="flex-1 py-3 rounded-2xl font-bold text-gray-500 bg-gray-100 hover:bg-gray-200">Cancelar</button>
+              <button onClick={confirmDelete} disabled={deleting} className="flex-[2] py-3 rounded-2xl font-black text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 flex items-center justify-center gap-2">
+                {deleting ? <Loader2 size={18} className="animate-spin" /> : <Trash2 size={18} />} Sí, borrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center gap-6">
-        <button onClick={() => navigate('/super-admin')} className="p-4 bg-white border border-gray-100 rounded-2xl text-gray-400 hover:text-indigo-600 hover:shadow-lg transition-all">
+        {isSuper && <button onClick={() => navigate('/super-admin')} className="p-4 bg-white border border-gray-100 rounded-2xl text-gray-400 hover:text-indigo-600 hover:shadow-lg transition-all">
           <ArrowLeft size={20} />
-        </button>
+        </button>}
         <div className="flex items-center gap-4 min-w-0">
           <div className="w-16 h-16 bg-gray-50 rounded-2xl overflow-hidden border border-gray-100 flex items-center justify-center shrink-0">
             {chain.logo_url ? (
@@ -118,7 +229,37 @@ const ChainDetailsPage: React.FC = () => {
         </div>
       )}
 
-      <section className="bg-white rounded-[2.5rem] border border-gray-100 shadow-sm p-8 space-y-8">
+      {!isSuper && (
+        <p className="text-sm text-gray-500 font-medium">Modo de menú: <strong className="text-gray-800">{MENU_MODES.find(m => m.value === chain.menu_mode)?.title}</strong></p>
+      )}
+
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          <div>
+            <h2 className="text-2xl font-black text-gray-900 tracking-tight">Resumen de ventas</h2>
+            <p className="text-sm text-gray-500">Pedidos cerrados y ventas de todos los locales, y pedidos abiertos ahora.</p>
+          </div>
+          <div className="flex gap-1 bg-gray-100 p-1 rounded-xl">
+            {PERIODS.map(p => (
+              <button key={p.key} onClick={() => setPeriod(p.key)} className={`px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest ${period === p.key ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500'}`}>{p.label}</button>
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {[
+            { label: 'Ventas', value: money((Object.values(summary) as { closed: number; sales: number; open: number }[]).reduce((a, x) => a + x.sales, 0)), icon: TrendingUp },
+            { label: 'Pedidos cerrados', value: (Object.values(summary) as { closed: number; sales: number; open: number }[]).reduce((a, x) => a + x.closed, 0), icon: ShoppingBag },
+            { label: 'Pedidos abiertos ahora', value: (Object.values(summary) as { closed: number; sales: number; open: number }[]).reduce((a, x) => a + x.open, 0), icon: Store },
+          ].map(k => (
+            <div key={k.label} className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 flex items-center gap-4">
+              <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center"><k.icon size={22} /></div>
+              <div><p className="text-[10px] font-black uppercase text-gray-400 tracking-widest">{k.label}</p><p className="text-2xl font-black text-gray-900">{k.value}</p></div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {isSuper && (<section className="bg-white rounded-[2.5rem] border border-gray-100 shadow-sm p-8 space-y-8">
         <div className="space-y-1.5 max-w-md">
           <label className="text-[10px] font-black uppercase text-gray-400 tracking-widest ml-1">Nombre del restaurante</label>
           <input
@@ -161,7 +302,7 @@ const ChainDetailsPage: React.FC = () => {
             {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />} Guardar cambios
           </button>
         </div>
-      </section>
+      </section>)}
 
       <section className="space-y-6">
         <div className="flex items-center justify-between gap-4">
@@ -169,12 +310,12 @@ const ChainDetailsPage: React.FC = () => {
             <h2 className="text-2xl font-black text-gray-900 tracking-tight">Locales</h2>
             <p className="text-sm text-gray-500">{locales.length} {locales.length === 1 ? 'local' : 'locales'} en este restaurante.</p>
           </div>
-          <button
+          {isSuper && <button
             onClick={() => setShowNewLocal(true)}
             className="bg-indigo-600 text-white px-6 py-4 rounded-2xl font-black shadow-xl shadow-indigo-100 hover:bg-indigo-700 transition-all flex items-center gap-2 uppercase tracking-widest text-xs active:scale-95"
           >
             <Plus size={18} /> Nuevo local
-          </button>
+          </button>}
         </div>
 
         {locales.length > 0 ? (
@@ -196,12 +337,23 @@ const ChainDetailsPage: React.FC = () => {
                 <div className="flex items-center gap-2 text-gray-400 text-[10px] font-black uppercase tracking-widest mb-1">
                   <MapPin size={10} className="shrink-0" /><span className="truncate">{l.address}</span>
                 </div>
-                <div className="flex items-center gap-2 text-indigo-600/60 text-[10px] font-black uppercase tracking-widest mb-6">
+                <div className="flex items-center gap-2 text-indigo-600/60 text-[10px] font-black uppercase tracking-widest mb-3">
                   <Key size={10} className="shrink-0" /><span>Código: {l.access_code || '---'}</span>
                 </div>
+                <p className="text-xs text-gray-500 font-bold mb-5">
+                  {money(summary[l.id]?.sales || 0)} · {summary[l.id]?.closed || 0} cerrados · {summary[l.id]?.open || 0} abiertos
+                </p>
                 <button className="mt-auto w-full bg-gray-50 text-gray-900 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all flex items-center justify-center gap-2 group/btn shadow-sm">
                   Administrar local <ExternalLink size={14} className="group-hover/btn:translate-x-1 group-hover/btn:-translate-y-1 transition-transform" />
                 </button>
+                {isSuper && (
+                  <button
+                    onClick={e => { e.stopPropagation(); setDeleteError(null); setToDelete({ kind: 'local', id: l.id, name: l.name }); }}
+                    className="mt-2 w-full py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest text-rose-500 hover:bg-rose-50 transition-colors flex items-center justify-center gap-2"
+                  >
+                    <Trash2 size={14} /> Borrar local
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -212,6 +364,44 @@ const ChainDetailsPage: React.FC = () => {
           </div>
         )}
       </section>
+
+      {isSuper && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-black text-gray-900 tracking-tight">Administradores del restaurante</h2>
+              <p className="text-sm text-gray-500">Ven y gestionan todos los locales. Los administradores de un solo local se crean en la sección Usuarios de cada local.</p>
+            </div>
+            <button onClick={() => { setShowAdminForm(v => !v); setAdminError(null); }} className="px-6 py-4 rounded-2xl font-black text-xs uppercase tracking-widest bg-gray-100 text-gray-700 hover:bg-gray-200 flex items-center gap-2">
+              <Users size={18} /> Nuevo administrador
+            </button>
+          </div>
+          {showAdminForm && (
+            <form onSubmit={createAdmin} className="bg-white rounded-3xl border border-gray-100 p-6 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+              <input name="full_name" placeholder="Nombre" className="bg-gray-50 rounded-xl py-3 px-4 font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input name="email" type="email" placeholder="Correo" required className="bg-gray-50 rounded-xl py-3 px-4 font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input name="password" type="password" placeholder="Contraseña (mín. 6)" required className="bg-gray-50 rounded-xl py-3 px-4 font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
+              <button disabled={adminBusy} className="py-3 rounded-xl bg-indigo-600 text-white font-black text-xs uppercase tracking-widest disabled:opacity-50 flex items-center justify-center gap-2">
+                {adminBusy && <Loader2 size={16} className="animate-spin" />} Crear
+              </button>
+              {adminError && <p className="md:col-span-4 text-sm text-rose-600 font-bold">{adminError}</p>}
+            </form>
+          )}
+          {admins.length > 0 ? (
+            <div className="bg-white rounded-3xl border border-gray-100 divide-y divide-gray-50">
+              {admins.map(a => <p key={a.id} className="px-6 py-4 font-bold text-gray-800">{a.full_name || 'Administrador'}</p>)}
+            </div>
+          ) : <p className="text-sm text-gray-400 font-medium">Todavía no hay administradores a nivel restaurante.</p>}
+        </section>
+      )}
+
+      {isSuper && locales.length === 0 && (
+        <div className="flex justify-end">
+          <button onClick={() => { setDeleteError(null); setToDelete({ kind: 'chain', id: chain.id, name: chain.name }); }} className="px-6 py-3 rounded-2xl text-xs font-black uppercase tracking-widest text-rose-500 hover:bg-rose-50 flex items-center gap-2">
+            <Trash2 size={14} /> Borrar restaurante
+          </button>
+        </div>
+      )}
     </div>
   );
 };

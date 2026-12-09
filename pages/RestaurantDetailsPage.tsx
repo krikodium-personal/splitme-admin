@@ -11,7 +11,7 @@ import PlatformFeePanel from '../components/PlatformFeePanel';
 
 type TimeRange = 'weekly' | 'monthly' | 'yearly' | 'historical';
 
-const RestaurantDetailsPage: React.FC = () => {
+const RestaurantDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true }) => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   
@@ -352,7 +352,7 @@ const RestaurantDetailsPage: React.FC = () => {
       </div>
 
       {/* Comisión SplitMe — tramos por volumen (liquidación aparte) */}
-      {id && (
+      {id && isSuper && (
         <PlatformFeePanel
           restaurantId={id}
           editable

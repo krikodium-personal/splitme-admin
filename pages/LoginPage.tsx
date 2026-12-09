@@ -61,7 +61,10 @@ const LoginPage: React.FC = () => {
       if (profile.role === 'super_admin') {
         navigate('/super-admin');
       } else if (profile.role === 'restaurant_admin') {
-        if (!profile.restaurant_id) {
+        if (!profile.restaurant_id && profile.chain_id) {
+          // Administrador a nivel restaurante: entra al panel de su restaurante
+          navigate(`/super-admin/chain/${profile.chain_id}`);
+        } else if (!profile.restaurant_id) {
           setError("Acceso denegado: Administrador de restaurante sin local asignado.");
           await supabase.auth.signOut();
         } else {

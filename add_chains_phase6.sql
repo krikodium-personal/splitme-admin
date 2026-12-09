@@ -1,0 +1,4 @@
+-- Fase 6 (aplicadas vía migraciones fase6_resumen_por_local y fase6_borrar_locales):
+--  * chain_sales_summary(p_chain, p_from): ventas y pedidos por local de un restaurante (solo quien gestiona la cadena)
+--  * policy "Super Admin borra locales" en restaurants
+-- Administrador de restaurante = profiles.role 'restaurant_admin' con chain_id y sin restaurant_id.

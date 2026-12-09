@@ -32,6 +32,7 @@ export interface Profile {
   id: string;
   role: UserRole;
   restaurant_id: string | null;
+  chain_id?: string | null;
   full_name?: string;
 }
 
