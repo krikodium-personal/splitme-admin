@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Copy, ArrowLeft, Store, Plus, MapPin, Key, ExternalLink, Loader2, CheckCircle2, AlertTriangle, Save, X, Trash2, Users, TrendingUp, ShoppingBag } from 'lucide-react';
+import { Copy, Edit3, ArrowLeft, Store, Plus, MapPin, Key, ExternalLink, Loader2, CheckCircle2, AlertTriangle, Save, X, Trash2, Users, TrendingUp, ShoppingBag } from 'lucide-react';
 import { supabase } from '../supabase';
 import PlatformFeePanel from '../components/PlatformFeePanel';
 import { Chain, MenuMode, MENU_MODES, Restaurant } from '../types';
@@ -34,6 +34,7 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [toDuplicate, setToDuplicate] = useState<Restaurant | null>(null);
+  const [toEdit, setToEdit] = useState<Restaurant | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => { if (chainId) load(); }, [chainId]);
@@ -132,6 +133,9 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
         />
       )}
       <NewRestaurantModal isOpen={showNewLocal} chainId={chain.id} onClose={() => setShowNewLocal(false)} onSuccess={load} />
+      {toEdit && (
+        <NewRestaurantModal isOpen chainId={chain.id} initialData={toEdit} onClose={() => setToEdit(null)} onSuccess={() => { setMessage({ type: 'success', text: `Datos de «${toEdit.name}» actualizados.` }); load(); }} />
+      )}
 
       {confirmMode && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
@@ -332,6 +336,14 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
                 <button className="mt-auto w-full bg-gray-50 text-gray-900 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all flex items-center justify-center gap-2 group/btn shadow-sm">
                   Administrar local <ExternalLink size={14} className="group-hover/btn:translate-x-1 group-hover/btn:-translate-y-1 transition-transform" />
                 </button>
+                {canEditLocals && (
+                  <button
+                    onClick={e => { e.stopPropagation(); setToEdit(l); }}
+                    className="mt-2 w-full py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest text-indigo-600 hover:bg-indigo-50 transition-colors flex items-center justify-center gap-2"
+                  >
+                    <Edit3 size={14} /> Editar datos
+                  </button>
+                )}
                 {canEditLocals && (
                   <button
                     onClick={e => { e.stopPropagation(); setToDuplicate(l); }}
