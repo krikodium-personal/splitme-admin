@@ -303,7 +303,7 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
         </div>
       </section>)}
 
-      <section className="space-y-6">
+      <section className="space-y-6 pt-10">
         <div className="flex items-center justify-between gap-4">
           <div>
             <h2 className="text-2xl font-black text-gray-900 tracking-tight">Locales</h2>
