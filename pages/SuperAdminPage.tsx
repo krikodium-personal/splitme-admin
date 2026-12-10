@@ -6,6 +6,7 @@ import { Plus, Search, AlertTriangle, ArrowUpRight } from 'lucide-react';
 import { Chain, MENU_MODES } from '../types';
 import NewRestaurantModal from '../components/NewRestaurantModal';
 import PlatformFeePanel from '../components/PlatformFeePanel';
+import { resolveFeeTier, formatArs, formatFeePercent, PlatformFeeTier } from '../lib/platformFee';
 import './dashboard.css';
 
 const SuperAdminPage: React.FC = () => {
@@ -15,10 +16,74 @@ const SuperAdminPage: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [periodo, setPeriodo] = useState<'mes' | 'anio'>('mes');
+  const [negocio, setNegocio] = useState<{ cargado: boolean; error?: string; cargos: { chainId: string; mes: string; monto: number }[]; tiers: PlatformFeeTier[] }>({ cargado: false, cargos: [], tiers: [] });
 
   useEffect(() => {
     fetchRestaurants();
+    cargarNegocio();
   }, []);
+
+  // Cobros pagados del año en curso (todos los locales) + tramos de comisión vigentes
+  const cargarNegocio = async () => {
+    try {
+      const desde = new Date(new Date().getFullYear(), 0, 1).toISOString();
+      const [{ data: bs, error: bErr }, { data: ts, error: tErr }] = await Promise.all([
+        supabase.from('branches').select('id, chain_id'),
+        supabase.from('platform_fee_tiers').select('*'),
+      ]);
+      if (bErr) throw bErr;
+      if (tErr) throw tErr;
+      const chainDe: Record<string, string> = {};
+      (bs || []).forEach((b: any) => { if (b.chain_id) chainDe[b.id] = b.chain_id; });
+      const cargos: { chainId: string; mes: string; monto: number }[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error: cErr } = await supabase
+          .from('order_guest_charges')
+          .select('amount, paid_at, orders!inner(branch_id)')
+          .eq('status', 'paid')
+          .gte('paid_at', desde)
+          .order('paid_at')
+          .range(from, from + 999);
+        if (cErr) throw cErr;
+        (data || []).forEach((c: any) => {
+          const chainId = chainDe[c.orders?.branch_id];
+          if (!chainId || !c.paid_at) return;
+          const d = new Date(c.paid_at);
+          cargos.push({ chainId, mes: `${d.getFullYear()}-${d.getMonth()}`, monto: Number(c.amount || 0) });
+        });
+        if (!data || data.length < 1000) break;
+      }
+      setNegocio({ cargado: true, cargos, tiers: (ts || []) as any });
+    } catch (err: any) {
+      setNegocio({ cargado: true, cargos: [], tiers: [], error: err?.message || 'No se pudieron cargar los números del negocio.' });
+    }
+  };
+
+  // Por restaurante y por mes: la comisión es plana según el volumen de ESE mes (tramo propio o global)
+  const resumenNegocio = (() => {
+    const ahora = new Date();
+    const mesActual = `${ahora.getFullYear()}-${ahora.getMonth()}`;
+    const globales = negocio.tiers.filter(t => !t.chain_id);
+    const porCadena: Record<string, PlatformFeeTier[]> = {};
+    negocio.tiers.forEach(t => { if (t.chain_id) (porCadena[t.chain_id] ||= []).push(t); });
+    const grupos: Record<string, { chainId: string; mes: string; tx: number; ventas: number }> = {};
+    negocio.cargos.forEach(c => {
+      if (periodo === 'mes' && c.mes !== mesActual) return;
+      const k = `${c.chainId}|${c.mes}`;
+      (grupos[k] ||= { chainId: c.chainId, mes: c.mes, tx: 0, ventas: 0 });
+      grupos[k].tx += 1;
+      grupos[k].ventas += c.monto;
+    });
+    const filas: Record<string, { tx: number; ventas: number; comision: number }> = {};
+    Object.values(grupos).forEach(g => {
+      const tier = resolveFeeTier(porCadena[g.chainId]?.length ? porCadena[g.chainId] : globales, g.tx, g.ventas);
+      const f = (filas[g.chainId] ||= { tx: 0, ventas: 0, comision: 0 });
+      f.tx += g.tx; f.ventas += g.ventas; f.comision += g.ventas * ((tier?.fee_bps || 0) / 10000);
+    });
+    const tot = Object.values(filas).reduce((a, f) => ({ tx: a.tx + f.tx, ventas: a.ventas + f.ventas, comision: a.comision + f.comision }), { tx: 0, ventas: 0, comision: 0 });
+    return { filas, tot };
+  })();
 
   const fetchRestaurants = async () => {
     setLoading(true);
@@ -83,20 +148,68 @@ const SuperAdminPage: React.FC = () => {
         </div>
       </header>
 
-      <section className="gd-card" aria-label="Resumen de la plataforma">
+      <section className="gd-card" aria-label="Números del negocio" style={{ gap: 24 }}>
+        <div className="gd-section-head" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <div>
+            <h2 className="gd-heading">Números del negocio</h2>
+            <p className="gd-muted">Cobros pagados en todos los locales. La comisión es una estimación según los tramos vigentes; se liquida aparte.</p>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }} role="group" aria-label="Período">
+            <button type="button" className={`gd-btn ${periodo === 'mes' ? 'gd-btn-primary' : ''}`} aria-pressed={periodo === 'mes'} onClick={() => setPeriodo('mes')}>Este mes</button>
+            <button type="button" className={`gd-btn ${periodo === 'anio' ? 'gd-btn-primary' : ''}`} aria-pressed={periodo === 'anio'} onClick={() => setPeriodo('anio')}>Este año</button>
+          </div>
+        </div>
+
+        {negocio.error && <p className="gd-muted" role="alert">{negocio.error}</p>}
+
         <dl className="gd-strip">
           <div>
-            <dt>Restaurantes</dt>
-            <dd className="gd-display">{loading ? '-' : restaurants.length}</dd>
+            <dt>Ventas de los locales</dt>
+            <dd className="gd-display">{negocio.cargado ? formatArs(resumenNegocio.tot.ventas) : '-'}</dd>
           </div>
           <div>
-            <dt>Locales</dt>
-            <dd className="gd-display">{loading ? '-' : totalLocales}</dd>
+            <dt>Comisión para Gustati</dt>
+            <dd className="gd-display">{negocio.cargado ? formatArs(resumenNegocio.tot.comision) : '-'}</dd>
           </div>
           <div>
-            <dt>Versión de la plataforma</dt>
-            <dd className="gd-display">v1.4.2</dd>
+            <dt>Comisión promedio</dt>
+            <dd className="gd-display">{negocio.cargado && resumenNegocio.tot.ventas > 0 ? formatFeePercent((resumenNegocio.tot.comision / resumenNegocio.tot.ventas) * 10000) : '-'}</dd>
           </div>
+          <div>
+            <dt>Cobros pagados</dt>
+            <dd className="gd-display">{negocio.cargado ? resumenNegocio.tot.tx.toLocaleString('es-AR') : '-'}</dd>
+          </div>
+          <div>
+            <dt>Cobro promedio</dt>
+            <dd className="gd-display">{negocio.cargado && resumenNegocio.tot.tx > 0 ? formatArs(resumenNegocio.tot.ventas / resumenNegocio.tot.tx) : '-'}</dd>
+          </div>
+        </dl>
+
+        {negocio.cargado && restaurants.length > 0 && (
+          <table className="gd-fee-table" aria-label="Detalle por restaurante">
+            <thead>
+              <tr><th>Restaurante</th><th>Cobros</th><th>Ventas</th><th>Comisión Gustati</th></tr>
+            </thead>
+            <tbody>
+              {[...restaurants]
+                .map(r => ({ r, f: resumenNegocio.filas[r.id] || { tx: 0, ventas: 0, comision: 0 } }))
+                .sort((a, b) => b.f.ventas - a.f.ventas)
+                .map(({ r, f }) => (
+                  <tr key={r.id}>
+                    <td>{r.name}</td>
+                    <td>{f.tx.toLocaleString('es-AR')}</td>
+                    <td>{formatArs(f.ventas)}</td>
+                    <td>{formatArs(f.comision)}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        )}
+
+        <dl className="gd-strip">
+          <div><dt>Restaurantes</dt><dd>{loading ? '-' : restaurants.length}</dd></div>
+          <div><dt>Locales</dt><dd>{loading ? '-' : totalLocales}</dd></div>
+          <div><dt>Versión de la plataforma</dt><dd>v1.4.2</dd></div>
         </dl>
       </section>
 
