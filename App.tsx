@@ -5,6 +5,7 @@ import {
   LayoutDashboard, PlusCircle, List, Settings, LogOut, ShoppingBag,
   Eye, Store, Users, Grid, AlertTriangle, Loader2, Globe, ShieldCheck, RefreshCw,
   MessageSquareQuote, BarChart3, Bell, X, CheckCircle2, DollarSign, Menu, FolderTree, Image, BrainCircuit, Percent, Moon, Sun, ChevronDown, Check
+  , ChevronRight
 } from 'lucide-react';
 import CreateItemPage from './pages/CreateItemPage';
 import MenuListPage from './pages/MenuListPage';
@@ -671,7 +672,15 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
                   {branchOptions.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select>
               )}
-              {restaurant && profile?.role !== 'branch_admin' && <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{restaurant.name}</span>}
+              {restaurant && profile?.role !== 'branch_admin' && (restaurant.chain_id ? (
+                <nav aria-label="Ubicación" className="flex items-center gap-1.5 min-w-0">
+                  {isSuper && !isChainAdmin
+                    ? <ChainSwitcher current={{ id: restaurant.chain_id, name: restaurant.chains?.name || 'Restaurante' }} />
+                    : <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{restaurant.chains?.name || 'Restaurante'}</span>}
+                  <ChevronRight size={14} className="text-gray-300 shrink-0" aria-hidden />
+                  <BranchSwitcher chainId={restaurant.chain_id} current={{ id: restaurant.id, name: restaurant.name }} />
+                </nav>
+              ) : <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{restaurant.name}</span>)}
               {!restaurant && chainInfo && (isSuper && !isChainAdmin
                 ? <ChainSwitcher current={chainInfo} />
                 : <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{chainInfo.name}</span>)}
@@ -809,6 +818,62 @@ const ChainSwitcher: React.FC<{ current: { id: string; name: string; logo_url?: 
               </li>
             ))}
             {lista.length === 0 && <li className="px-3 py-3 text-sm text-gray-400">{chains.length ? 'Sin resultados' : 'Cargando...'}</li>}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Selector de local dentro de la cadena actual (segundo tramo del breadcrumb)
+const BranchSwitcher: React.FC<{ chainId: string; current: { id: string; name: string; logo_url?: string | null } }> = ({ chainId, current }) => {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [branches, setBranches] = useState<{ id: string; name: string; logo_url: string | null }[]>([]);
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    if (!open) return;
+    supabase.from('branches').select('id, name, logo_url').eq('chain_id', chainId).order('name').then(({ data }: any) => setBranches(data || []));
+  }, [open, chainId]);
+  useEffect(() => {
+    if (!open) return;
+    const cerrar = () => setOpen(false);
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar(); };
+    document.addEventListener('click', cerrar);
+    document.addEventListener('keydown', tecla);
+    return () => { document.removeEventListener('click', cerrar); document.removeEventListener('keydown', tecla); };
+  }, [open]);
+  const lista = branches.filter(b => b.name.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <div className="relative" onClick={e => e.stopPropagation()}>
+      <button
+        type="button" onClick={() => { setOpen(o => !o); setQ(''); }} aria-haspopup="listbox" aria-expanded={open} aria-label="Cambiar de local"
+        className="bg-indigo-50 text-indigo-700 pl-3 pr-2 py-1 rounded-full text-xs font-bold border border-indigo-100 flex items-center gap-1.5 hover:bg-indigo-100 transition-colors"
+      >
+        <Store size={13} /><span className="truncate max-w-[160px]">{current.name}</span><ChevronDown size={14} />
+      </button>
+      {open && (
+        <div className="absolute left-0 mt-2 w-72 bg-white border border-gray-100 rounded-xl shadow-xl z-50 overflow-hidden">
+          <div className="p-2 border-b border-gray-100">
+            <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar local" className="w-full px-3 py-2 text-sm bg-gray-50 border border-gray-100 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <ul role="listbox" className="max-h-72 overflow-y-auto py-1">
+            {lista.map(b => (
+              <li key={b.id}>
+                <button
+                  type="button" role="option" aria-selected={b.id === current.id}
+                  onClick={() => { setOpen(false); if (b.id !== current.id) navigate(`/super-admin/restaurant/${b.id}`); }}
+                  className={`w-full text-left px-3 py-2 text-sm flex items-center gap-3 hover:bg-gray-50 ${b.id === current.id ? 'text-indigo-700 font-medium' : 'text-gray-800'}`}
+                >
+                  <span className="w-7 h-7 rounded-lg overflow-hidden bg-gray-50 border border-gray-100 flex items-center justify-center shrink-0">
+                    {b.logo_url ? <img src={b.logo_url} alt="" className="w-full h-full object-cover" /> : <Store size={14} className="text-gray-400" />}
+                  </span>
+                  <span className="truncate flex-1">{b.name}</span>
+                  {b.id === current.id && <Check size={16} />}
+                </button>
+              </li>
+            ))}
+            {lista.length === 0 && <li className="px-3 py-3 text-sm text-gray-400">{branches.length ? 'Sin resultados' : 'Cargando...'}</li>}
           </ul>
         </div>
       )}
