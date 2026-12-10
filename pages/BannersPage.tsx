@@ -447,30 +447,12 @@ const BannersPage: React.FC = () => {
               : 'Promociones que aparecen arriba de los productos al entrar a una categoría, con botón para agregar al pedido'}
           </p>
         </div>
-        {tab === 'home' ? (
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-            className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium text-sm transition-colors disabled:opacity-50"
-          >
-            {uploading ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
-            {uploading ? 'Subiendo...' : 'Agregar banner'}
-          </button>
-        ) : (
-          <button
-            onClick={createCategoryBanner}
-            disabled={creating}
-            className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium text-sm transition-colors disabled:opacity-50"
-          >
-            {creating ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
-            Nuevo banner de categoría
-          </button>
-        )}
         <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileChange} />
         <input ref={bannerImageInputRef} type="file" accept="image/*" className="hidden" onChange={handleBannerImageChange} />
       </div>
 
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-6 w-fit">
+      <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
+      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 w-fit">
         {([
           { id: 'home', label: 'Inicio' },
           { id: 'category', label: 'Categorías' },
@@ -484,6 +466,26 @@ const BannersPage: React.FC = () => {
             <span className="ml-1.5 text-xs text-gray-400">{banners.filter(b => placementOf(b) === t.id).length}</span>
           </button>
         ))}
+      </div>
+        {tab === 'home' ? (
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            className="flex items-center gap-2 whitespace-nowrap bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium text-sm transition-colors disabled:opacity-50"
+          >
+            {uploading ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
+            {uploading ? 'Subiendo...' : 'Agregar banner'}
+          </button>
+        ) : (
+          <button
+            onClick={createCategoryBanner}
+            disabled={creating}
+            className="flex items-center gap-2 whitespace-nowrap bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium text-sm transition-colors disabled:opacity-50"
+          >
+            {creating ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
+            Nuevo banner de categoría
+          </button>
+        )}
       </div>
 
       {!esCadena && inherited.filter(b => placementOf(b) === tab).length > 0 && (
