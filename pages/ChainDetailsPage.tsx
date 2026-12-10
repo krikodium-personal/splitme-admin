@@ -253,7 +253,7 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
           editable={isSuper}
           title="Comisión Gustati.app"
           subtitle={isSuper
-            ? 'Rige para todos los locales del restaurante. Si no hay acuerdo propio, se usan los tramos globales de la plataforma. Se liquida aparte; no se descuenta en Mercado Pago.'
+            ? 'Rige para todos los locales del restaurante. Se liquida aparte; no se descuenta en Mercado Pago.'
             : 'Rige para todos tus locales. La define el equipo Gustati.app y se liquida aparte (no se descuenta en Mercado Pago).'}
         />
       )}

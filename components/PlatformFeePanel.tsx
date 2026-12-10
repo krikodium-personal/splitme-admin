@@ -39,6 +39,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [confirmGlobal, setConfirmGlobal] = useState(false);
+  const [borrador, setBorrador] = useState(false);
   const [txCount, setTxCount] = useState(0);
   const [salesAmount, setSalesAmount] = useState(0);
 
@@ -51,6 +52,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
 
   const load = async () => {
     setLoading(true);
+    setBorrador(false);
     setMessage(null);
     try {
       let used: PlatformFeeTier[] = [];
@@ -224,7 +226,8 @@ export const PlatformFeePanel: React.FC<Props> = ({
       sort_order: i + 1,
     })));
     setSource('chain');
-    setMessage({ type: 'success', text: 'Se copiaron los tramos globales. Revisa y guarda para personalizar este restaurante.' });
+    setBorrador(true);
+    setMessage({ type: 'success', text: 'Se copiaron los tramos globales como punto de partida. Ajústalos y guarda para activar el acuerdo propio.' });
   };
 
   if (loading) {
@@ -240,6 +243,13 @@ export const PlatformFeePanel: React.FC<Props> = ({
 
   const sourceLabel = source === 'chain' ? 'Acuerdo propio de este restaurante' : source === 'global' ? 'Globales de la plataforma' : 'Sin definir';
 
+  const soloGlobal = !!chainId && source === 'global';
+  const alternarPropias = () => {
+    if (source === 'global') copyGlobalToChain();
+    else if (borrador) load();
+    else setConfirmGlobal(true);
+  };
+
   return (
     <div className="gdash">
       <section className="gd-card" aria-labelledby="gd-fee-title">
@@ -248,7 +258,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
             <h2 id="gd-fee-title" className="gd-heading">{title}</h2>
             <p className="gd-muted">{subtitle}</p>
           </div>
-          {chainId && (
+          {chainId && !soloGlobal && (
             <div>
               <p className="gd-muted">Mes en curso</p>
               <p style={{ textTransform: 'capitalize', fontWeight: 500 }}>{monthLabel}</p>
@@ -256,6 +266,32 @@ export const PlatformFeePanel: React.FC<Props> = ({
           )}
         </div>
 
+        {chainId && editable && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!soloGlobal}
+              aria-label="Comisiones propias para este restaurante"
+              onClick={alternarPropias}
+              disabled={saving}
+              style={{ width: 44, height: 24, borderRadius: 999, border: 0, padding: 2, cursor: 'pointer', background: soloGlobal ? 'var(--gd-border, #d9cfc2)' : '#c2561a', transition: 'background .2s', display: 'flex', alignItems: 'center', justifyContent: soloGlobal ? 'flex-start' : 'flex-end' }}
+            >
+              <span style={{ width: 20, height: 20, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,.25)' }} />
+            </button>
+            <span style={{ fontWeight: 500 }}>Comisiones propias para este restaurante</span>
+          </div>
+        )}
+
+        {soloGlobal && (
+          <p className="gd-muted">
+            {editable
+              ? 'Este restaurante usa las comisiones generales de la plataforma. Activa las comisiones propias si tienen un acuerdo distinto.'
+              : 'Tu restaurante usa las comisiones generales de la plataforma.'}
+          </p>
+        )}
+
+        {!soloGlobal && (<>
         {chainId && (
           <dl className="gd-strip">
             <Stat label="Transacciones pagadas" value={String(txCount)} />
@@ -379,22 +415,14 @@ export const PlatformFeePanel: React.FC<Props> = ({
             <button type="button" onClick={resetToDefaults} className="gd-btn">
               <RefreshCw size={16} aria-hidden="true" /> Defaults 2% / 1% / 0,6%
             </button>
-            {chainId && source === 'global' && (
-              <button type="button" onClick={copyGlobalToChain} className="gd-btn">
-                Acordar tramos propios
-              </button>
-            )}
-            {chainId && source === 'chain' && (
-              <button type="button" onClick={() => setConfirmGlobal(true)} className="gd-btn">
-                Volver a los globales
-              </button>
-            )}
             <button type="button" onClick={save} disabled={saving} className="gd-btn gd-btn-primary gd-push">
               {saving ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}
               Guardar tramos
             </button>
           </div>
         )}
+
+        </>)}
 
         {confirmGlobal && (
           <div className="gd-msg" data-kind="error" role="alertdialog" aria-label="Confirmar">
