@@ -449,18 +449,6 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
         )}
       </section>)}
 
-      {verResumen && canManageUsers && (
-        <section className="bg-white rounded-3xl border border-gray-100 p-6 flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <h2 className="text-xl font-black text-gray-900 tracking-tight">Usuarios del restaurante</h2>
-            <p className="text-sm text-gray-500">Crea administradores de local y perfiles de solo lectura, y elige a qué locales accede cada uno.</p>
-          </div>
-          <button onClick={() => navigate(`/super-admin/chain/${chainId}/users`)} className="px-6 py-4 rounded-2xl font-black text-xs uppercase tracking-widest bg-indigo-600 text-white hover:bg-indigo-700 flex items-center gap-2">
-            <Users size={18} /> Administrar usuarios
-          </button>
-        </section>
-      )}
-
       {verResumen && isSuper && locales.length === 0 && (
         <div className="flex justify-end">
           <button onClick={() => { setDeleteError(null); setToDelete({ kind: 'chain', id: chain.id, name: chain.name }); }} className="px-6 py-3 rounded-2xl text-xs font-black uppercase tracking-widest text-rose-500 hover:bg-rose-50 flex items-center gap-2">
