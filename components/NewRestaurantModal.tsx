@@ -34,6 +34,14 @@ const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose
         setName('');
         setAddr({ address: '', lat: null, lng: null, placeId: null });
         setPreviewUrl(null);
+        // Un local nuevo parte del nombre y el logo del restaurante (se pueden cambiar)
+        if (chainId) {
+          (supabase as any).from('chains').select('name, logo_url').eq('id', chainId).single().then(({ data }: any) => {
+            if (!data) return;
+            setName(prev => prev || data.name || '');
+            setPreviewUrl(prev => prev || data.logo_url || null);
+          });
+        }
       }
       setSelectedFile(null);
       setLocalError(null);

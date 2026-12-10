@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { X, Loader2, Copy, Info } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { X, Loader2, Copy, Info, Camera } from 'lucide-react';
 import { supabase } from '../supabase';
 import { MenuMode, Restaurant } from '../types';
 import AddressPicker, { AddressValue } from './AddressPicker';
@@ -21,11 +21,24 @@ const DuplicateLocalModal: React.FC<Props> = ({ local, menuMode, onClose, onDone
   const [menu, setMenu] = useState(true);
   const [promos, setPromos] = useState(true);
   const [fees, setFees] = useState(true);
+  const [logoUrl, setLogoUrl] = useState<string | null>(local.logo_url || null);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // En menú propio, los banners y promociones apuntan a categorías y platos del local: sin menú no se pueden copiar.
   const promosPosibles = !perLocal || menu;
+
+  const elegirLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    if (f.size > 2 * 1024 * 1024) { setError('Imagen demasiado grande (máx 2MB)'); return; }
+    setLogoFile(f); setError(null);
+    const reader = new FileReader();
+    reader.onloadend = () => setLogoUrl(reader.result as string);
+    reader.readAsDataURL(f);
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,6 +49,14 @@ const DuplicateLocalModal: React.FC<Props> = ({ local, menuMode, onClose, onDone
       p_opts: { tables, menu, promos: promos && promosPosibles, fees },
     });
     if (err) { setBusy(false); setError(err.message || 'No se pudo duplicar el local.'); return; }
+    if (logoFile) {
+      const nombre = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${logoFile.name.split('.').pop()}`;
+      const { error: upErr } = await supabase.storage.from('logos').upload(nombre, logoFile);
+      if (!upErr) {
+        const { data: u } = supabase.storage.from('logos').getPublicUrl(nombre);
+        await (supabase as any).from('branches').update({ logo_url: u.publicUrl }).eq('id', id);
+      }
+    }
     if (addr.lat != null) await (supabase as any).from('branches').update({ lat: addr.lat, lng: addr.lng, place_id: addr.placeId }).eq('id', id);
     const { data: nuevo } = await (supabase as any).from('branches').select('id, name, access_code').eq('id', id).single();
     setBusy(false);
@@ -71,8 +92,14 @@ const DuplicateLocalModal: React.FC<Props> = ({ local, menuMode, onClose, onDone
 
         <form onSubmit={submit} className="space-y-5">
           <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-2xl">
-            {local.logo_url && <img src={local.logo_url} alt="" className="w-12 h-12 rounded-xl object-cover border border-gray-100" />}
-            <p className="text-sm text-gray-600">Se crea a partir de <strong className="text-gray-900">{local.name}</strong>, con el mismo logo, redes y correo de contacto.</p>
+            <button type="button" onClick={() => fileRef.current?.click()} className="relative group shrink-0" aria-label="Cambiar logo">
+              <span className="w-16 h-16 rounded-full overflow-hidden border-2 border-indigo-50 bg-white flex items-center justify-center">
+                {logoUrl ? <img src={logoUrl} alt="" className="w-full h-full object-cover" /> : <Camera size={22} className="text-gray-300" />}
+              </span>
+              <span className="absolute inset-0 rounded-full bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"><Camera size={18} className="text-white" /></span>
+            </button>
+            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={elegirLogo} />
+            <p className="text-sm text-gray-600">Se crea a partir de <strong className="text-gray-900">{local.name}</strong>, con su mismo logo, redes y correo de contacto. Pulsa el logo para cambiarlo.</p>
           </div>
 
           <div>
