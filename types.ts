@@ -26,7 +26,7 @@ export const MENU_MODES: { value: MenuMode; title: string; description: string }
   { value: 'per_local', title: 'Menú propio en cada local', description: 'Cada local arma su propio menú, con sus propios platos y precios.' },
 ];
 
-export type UserRole = 'super_admin' | 'branch_admin';
+export type UserRole = 'super_admin' | 'chain_admin' | 'branch_admin' | 'viewer';
 
 export interface Profile {
   id: string;
@@ -34,7 +34,14 @@ export interface Profile {
   branch_id: string | null;
   chain_id?: string | null;
   full_name?: string;
+  // Locales a los que tiene acceso (administrador de local con varios locales)
+  branch_ids?: string[];
 }
+
+// Nivel restaurante: ve y recorre todos los locales de su restaurante (administrador del restaurante o solo lectura).
+// Se mantiene la convención anterior (administrador con restaurante y sin local).
+export const isChainLevel = (p?: Profile | null): boolean =>
+  !!p && (p.role === 'chain_admin' || p.role === 'viewer' || (p.role === 'branch_admin' && !!p.chain_id && !p.branch_id));
 
 export let CURRENT_RESTAURANT: Restaurant | null = null;
 

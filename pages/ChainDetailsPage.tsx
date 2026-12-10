@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Store, Plus, MapPin, Key, ExternalLink, Loader2, CheckCircle2, AlertTriangle, Save, X, Trash2, Users, TrendingUp, ShoppingBag } from 'lucide-react';
-import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '../supabase';
+import { supabase } from '../supabase';
 import { Chain, MenuMode, MENU_MODES, Restaurant } from '../types';
 import NewRestaurantModal from '../components/NewRestaurantModal';
 
@@ -14,7 +14,7 @@ const PERIODS = [
 const money = (n: number) => `$${Math.round(n).toLocaleString('es-AR')}`;
 
 // Solo el super admin cambia el modo de menú, crea o borra locales y administra a los administradores del restaurante.
-const ChainDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true }) => {
+const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; canManageUsers?: boolean }> = ({ isSuper = true, canEditLocals = isSuper, canManageUsers = isSuper }) => {
   const { chainId } = useParams<{ chainId: string }>();
   const navigate = useNavigate();
 
@@ -28,10 +28,6 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true }) =
   const [confirmMode, setConfirmMode] = useState(false);
   const [period, setPeriod] = useState('30');
   const [summary, setSummary] = useState<Record<string, { closed: number; sales: number; open: number }>>({});
-  const [admins, setAdmins] = useState<any[]>([]);
-  const [showAdminForm, setShowAdminForm] = useState(false);
-  const [adminBusy, setAdminBusy] = useState(false);
-  const [adminError, setAdminError] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<{ kind: 'local' | 'chain'; id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -48,43 +44,6 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true }) =
       setSummary(m);
     });
   }, [chainId, period]);
-  const loadAdmins = async () => {
-    if (!isSuper || !chainId) return;
-    const { data } = await (supabase as any).from('profiles').select('id, full_name').eq('chain_id', chainId).is('branch_id', null).order('full_name');
-    setAdmins(data || []);
-  };
-  useEffect(() => { loadAdmins(); }, [chainId, isSuper]);
-
-  const createAdmin = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const f = e.currentTarget;
-    const email = (f.elements.namedItem('email') as HTMLInputElement).value.trim();
-    const password = (f.elements.namedItem('password') as HTMLInputElement).value;
-    const full_name = (f.elements.namedItem('full_name') as HTMLInputElement).value.trim();
-    if (!email || password.length < 6) { setAdminError('Escribe un correo y una contraseña de al menos 6 caracteres.'); return; }
-    if (locales.length === 0) { setAdminError('Primero crea al menos un local.'); return; }
-    setAdminBusy(true); setAdminError(null);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/create-admin-user`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY },
-        body: JSON.stringify({ email, password, full_name: full_name || null, branch_id: locales[0].id }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data?.error) { setAdminError(data?.error || `Error ${res.status}`); return; }
-      // El usuario se crea ligado a un local; se pasa a nivel restaurante (ve todos sus locales)
-      const uid = data?.user?.id || data?.user_id || data?.id;
-      const q = (supabase as any).from('profiles').update({ branch_id: null, chain_id: chain!.id });
-      const { error } = uid ? await q.eq('id', uid) : await q.eq('full_name', full_name).eq('branch_id', locales[0].id);
-      if (error) { setAdminError(`El usuario se creó, pero no se pudo pasar a nivel restaurante: ${error.message}`); return; }
-      setShowAdminForm(false);
-      loadAdmins();
-    } catch (err: any) {
-      setAdminError(err?.message || 'No se pudo crear el administrador.');
-    } finally { setAdminBusy(false); }
-  };
-
   const confirmDelete = async () => {
     if (!toDelete) return;
     setDeleting(true); setDeleteError(null);
@@ -310,7 +269,7 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true }) =
             <h2 className="text-2xl font-black text-gray-900 tracking-tight">Locales</h2>
             <p className="text-sm text-gray-500">{locales.length} {locales.length === 1 ? 'local' : 'locales'} en este restaurante.</p>
           </div>
-          {isSuper && <button
+          {canEditLocals && <button
             onClick={() => setShowNewLocal(true)}
             className="bg-indigo-600 text-white px-6 py-4 rounded-2xl font-black shadow-xl shadow-indigo-100 hover:bg-indigo-700 transition-all flex items-center gap-2 uppercase tracking-widest text-xs active:scale-95"
           >
@@ -346,7 +305,7 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true }) =
                 <button className="mt-auto w-full bg-gray-50 text-gray-900 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all flex items-center justify-center gap-2 group/btn shadow-sm">
                   Administrar local <ExternalLink size={14} className="group-hover/btn:translate-x-1 group-hover/btn:-translate-y-1 transition-transform" />
                 </button>
-                {isSuper && (
+                {canEditLocals && (
                   <button
                     onClick={e => { e.stopPropagation(); setDeleteError(null); setToDelete({ kind: 'local', id: l.id, name: l.name }); }}
                     className="mt-2 w-full py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest text-rose-500 hover:bg-rose-50 transition-colors flex items-center justify-center gap-2"
@@ -365,33 +324,15 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true }) =
         )}
       </section>
 
-      {isSuper && (
-        <section className="space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h2 className="text-2xl font-black text-gray-900 tracking-tight">Administradores del restaurante</h2>
-              <p className="text-sm text-gray-500">Ven y gestionan todos los locales. Los administradores de un solo local se crean en la sección Usuarios de cada local.</p>
-            </div>
-            <button onClick={() => { setShowAdminForm(v => !v); setAdminError(null); }} className="px-6 py-4 rounded-2xl font-black text-xs uppercase tracking-widest bg-gray-100 text-gray-700 hover:bg-gray-200 flex items-center gap-2">
-              <Users size={18} /> Nuevo administrador
-            </button>
+      {canManageUsers && (
+        <section className="bg-white rounded-3xl border border-gray-100 p-6 flex items-center justify-between gap-4 flex-wrap">
+          <div>
+            <h2 className="text-xl font-black text-gray-900 tracking-tight">Usuarios del restaurante</h2>
+            <p className="text-sm text-gray-500">Crea administradores de local y perfiles de solo lectura, y elige a qué locales accede cada uno.</p>
           </div>
-          {showAdminForm && (
-            <form onSubmit={createAdmin} className="bg-white rounded-3xl border border-gray-100 p-6 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-              <input name="full_name" placeholder="Nombre" className="bg-gray-50 rounded-xl py-3 px-4 font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
-              <input name="email" type="email" placeholder="Correo" required className="bg-gray-50 rounded-xl py-3 px-4 font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
-              <input name="password" type="password" placeholder="Contraseña (mín. 6)" required className="bg-gray-50 rounded-xl py-3 px-4 font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
-              <button disabled={adminBusy} className="py-3 rounded-xl bg-indigo-600 text-white font-black text-xs uppercase tracking-widest disabled:opacity-50 flex items-center justify-center gap-2">
-                {adminBusy && <Loader2 size={16} className="animate-spin" />} Crear
-              </button>
-              {adminError && <p className="md:col-span-4 text-sm text-rose-600 font-bold">{adminError}</p>}
-            </form>
-          )}
-          {admins.length > 0 ? (
-            <div className="bg-white rounded-3xl border border-gray-100 divide-y divide-gray-50">
-              {admins.map(a => <p key={a.id} className="px-6 py-4 font-bold text-gray-800">{a.full_name || 'Administrador'}</p>)}
-            </div>
-          ) : <p className="text-sm text-gray-400 font-medium">Todavía no hay administradores a nivel restaurante.</p>}
+          <button onClick={() => navigate(`/super-admin/chain/${chainId}/users`)} className="px-6 py-4 rounded-2xl font-black text-xs uppercase tracking-widest bg-indigo-600 text-white hover:bg-indigo-700 flex items-center gap-2">
+            <Users size={18} /> Administrar usuarios
+          </button>
         </section>
       )}
 

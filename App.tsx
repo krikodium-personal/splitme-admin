@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef, createContext, useContext } from 'r
 import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate, Navigate } from 'react-router-dom';
 import { 
   LayoutDashboard, PlusCircle, List, Settings, LogOut, ShoppingBag,
-  Store, Users, Grid, AlertTriangle, Loader2, Globe, ShieldCheck, RefreshCw,
+  Eye, Store, Users, Grid, AlertTriangle, Loader2, Globe, ShieldCheck, RefreshCw,
   MessageSquareQuote, BarChart3, Bell, X, CheckCircle2, DollarSign, Menu, FolderTree, Image, BrainCircuit, Percent, Moon, Sun
 } from 'lucide-react';
 import CreateItemPage from './pages/CreateItemPage';
@@ -18,6 +18,7 @@ import SuperAdminPage from './pages/SuperAdminPage';
 import { setChainScope } from './lib/menuScope';
 import { MenuMode } from './types';
 import ChainDetailsPage from './pages/ChainDetailsPage';
+import ChainUsersPage from './pages/ChainUsersPage';
 import RestaurantDetailsPage from './pages/RestaurantDetailsPage';
 import RestaurantUsersPage from './pages/RestaurantUsersPage';
 import DashboardPage from './pages/DashboardPage';
@@ -25,7 +26,7 @@ import FeedbackPage from './pages/FeedbackPage';
 import BannersPage from './pages/BannersPage';
 import PromotionsPage from './pages/PromotionsPage';
 import AiAnalysisPage from './pages/AiAnalysisPage';
-import { Restaurant, Profile, setGlobalRestaurant, CURRENT_RESTAURANT } from './types';
+import { Restaurant, Profile, setGlobalRestaurant, CURRENT_RESTAURANT, isChainLevel } from './types';
 import { isSupabaseConfigured, supabase } from './supabase';
 import logoClaro from './assets/gustati-wordmark-slogan-claro.svg';
 import logoOscuro from './assets/gustati-wordmark-slogan-oscuro.svg';
@@ -86,11 +87,24 @@ const MANAGED_KEY = 'splitme_managed_restaurant';
 const readManagedId = (): string | null => { try { return sessionStorage.getItem(MANAGED_KEY); } catch { return null; } };
 const writeManagedId = (id: string) => { try { sessionStorage.setItem(MANAGED_KEY, id); } catch { /* sin storage */ } };
 
-const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, restaurant: Restaurant | null }> = ({ children, profile, restaurant: ownRestaurant }) => {
+// Perfil de solo lectura: además de que la base de datos rechaza las escrituras, se frenan aquí los botones de acción.
+const ACCION_ESCRITURA = /\b(crear|nuev[oa]s?|añadir|agregar|editar|eliminar|borrar|guardar|cobrar|archivar|publicar|subir|importar|activar|desactivar|conectar|desconectar|cerrar mesa|cancelar pedido|reabrir|asignar|enviar|restaurar)\b/i;
+const avisoSoloLectura = () => window.alert('Tu perfil es de solo lectura: no puedes hacer cambios.');
+const bloquearEscritura = (e: React.MouseEvent) => {
+  const el = (e.target as HTMLElement).closest('button, [role="button"]') as HTMLElement | null;
+  if (!el) return;
+  const texto = `${el.textContent || ''} ${el.getAttribute('title') || ''} ${el.getAttribute('aria-label') || ''}`;
+  if (ACCION_ESCRITURA.test(texto)) { e.preventDefault(); e.stopPropagation(); avisoSoloLectura(); }
+};
+
+const BRANCH_KEY = 'gustati_branch_activo';
+const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, restaurant: Restaurant | null, branchOptions?: { id: string; name: string }[] }> = ({ children, profile, restaurant: ownRestaurant, branchOptions = [] }) => {
   const location = useLocation();
   // Administrador a nivel restaurante: ve todos los locales de su restaurante, pero no el panel global
-  const isChainAdmin = profile?.role === 'branch_admin' && !!profile.chain_id && !profile.branch_id;
+  const isChainAdmin = isChainLevel(profile);
   const isSuper = profile?.role === 'super_admin' || isChainAdmin;
+  const isViewer = profile?.role === 'viewer';
+  const canManageUsers = profile?.role === 'super_admin' || profile?.role === 'chain_admin';
   const restaurantIdFromPath = location.pathname.match(/^\/super-admin\/restaurant\/([^/]+)/)?.[1];
   // El super admin ve las pantallas del restaurante fuera de /super-admin (rutas /orders, /menu, ...)
   const isRestaurantRoute = isSuper && !location.pathname.startsWith('/super-admin');
@@ -459,6 +473,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
       {!isChainAdmin && <SidebarLink to="/super-admin" icon={Globe} label="Inicio" onMobileClick={close} />}
       <div className="px-4 py-2 mt-4 text-xs font-black text-gray-400 uppercase tracking-widest truncate">{chainInfo?.name || 'Cargando...'}</div>
       <SidebarLink to={`/super-admin/chain/${chainIdFromPath}`} icon={Store} label={isChainAdmin ? 'Resumen y locales' : 'Locales y modo de menú'} onMobileClick={close} />
+      {canManageUsers && <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/users`} icon={Users} label="Usuarios" onMobileClick={close} />}
       <div className="px-4 pt-4 pb-1 text-[10px] font-black text-gray-300 uppercase tracking-widest">Del restaurante</div>
       <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/banners`} icon={Image} label="Banners" onMobileClick={close} />
       <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/promotions`} icon={Percent} label="Promociones" onMobileClick={close} />
@@ -635,6 +650,16 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
               >
                 <Menu size={24} className="text-gray-700" />
               </button>
+              {profile?.role === 'branch_admin' && branchOptions.length > 1 && (
+                <select
+                  value={restaurant?.id || ''}
+                  onChange={e => { try { localStorage.setItem(BRANCH_KEY, e.target.value); } catch { /* sin storage */ } window.location.reload(); }}
+                  className="bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-full text-xs font-bold border border-indigo-100 outline-none"
+                  aria-label="Local activo"
+                >
+                  {branchOptions.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              )}
               {restaurant && profile?.role !== 'branch_admin' && <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{restaurant.name}</span>}
               {!restaurant && chainInfo && <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{chainInfo.name}</span>}
               {!restaurant && !chainInfo && profile?.role === 'super_admin' && <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-gray-200">Panel Central</span>}
@@ -674,7 +699,17 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
             </div>
           </header>
           <NewBatchesContext.Provider value={{ newBatchesByOrder, clearNewBatches, clearNewBatchForOrder }}>
-            <div id="admin-scroll" className="flex-1 min-h-0 overflow-y-auto p-8">
+            <div
+              id="admin-scroll"
+              className="flex-1 min-h-0 overflow-y-auto p-8"
+              onClickCapture={isViewer ? bloquearEscritura : undefined}
+              onSubmitCapture={isViewer ? (e => { e.preventDefault(); e.stopPropagation(); avisoSoloLectura(); }) : undefined}
+            >
+              {isViewer && (
+                <div className="mb-6 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm font-bold text-amber-800">
+                  <Eye size={18} /> Perfil de solo lectura: puedes ver la información, pero no crear, editar ni borrar.
+                </div>
+              )}
               {isRestaurantRoute ? (
                 managedId ? (
                   selectedRestaurant?.id === managedId ? children : (
@@ -715,6 +750,7 @@ const ManagedSettingsPage: React.FC = () => <SettingsPage restaurant={CURRENT_RE
 const App: React.FC = () => {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
+  const [branchOptions, setBranchOptions] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -743,9 +779,23 @@ const App: React.FC = () => {
     try {
       const { data: p } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
       if (p) {
-        setProfile(p);
-        if (p.branch_id) {
-          const { data: r } = await supabase.from('branches').select('*, chains(name, menu_mode)').eq('id', p.branch_id).maybeSingle();
+        let activo: string | null = p.branch_id;
+        let ids: string[] = p.branch_id ? [p.branch_id] : [];
+        // Un administrador de local puede tener varios locales: se elige el activo y se recuerda
+        if (p.role === 'branch_admin' && p.branch_id) {
+          const { data: pbs } = await (supabase as any).from('profile_branches').select('branch_id').eq('user_id', userId);
+          ids = Array.from(new Set([p.branch_id, ...((pbs || []).map((r: any) => r.branch_id as string))]));
+          let guardado: string | null = null;
+          try { guardado = localStorage.getItem(BRANCH_KEY); } catch { /* sin storage */ }
+          activo = guardado && ids.includes(guardado) ? guardado : p.branch_id;
+          if (ids.length > 1) {
+            const { data: bs } = await supabase.from('branches').select('id, name').in('id', ids).order('name');
+            setBranchOptions((bs || []) as { id: string; name: string }[]);
+          } else setBranchOptions([]);
+        }
+        setProfile({ ...p, branch_ids: ids } as Profile);
+        if (activo) {
+          const { data: r } = await supabase.from('branches').select('*, chains(name, menu_mode)').eq('id', activo).maybeSingle();
           if (r) { setRestaurant(r); setGlobalRestaurant(r); }
         }
       }
@@ -769,12 +819,13 @@ const App: React.FC = () => {
         <Route path="/login" element={!profile ? <LoginPage /> : <Navigate to="/" />} />
         <Route path="/*" element={
           profile ? (
-            <Layout profile={profile} restaurant={restaurant}>
+            <Layout profile={profile} restaurant={restaurant} branchOptions={branchOptions}>
               <Routes>
-                {profile.role === 'super_admin' || (profile.role === 'branch_admin' && !!profile.chain_id && !profile.branch_id) ? (
+                {profile.role === 'super_admin' || isChainLevel(profile) ? (
                   <>
                     <Route path="/super-admin" element={profile.role === 'super_admin' ? <SuperAdminPage /> : <Navigate to={`/super-admin/chain/${profile.chain_id}`} />} />
-                    <Route path="/super-admin/chain/:chainId" element={<ChainDetailsPage isSuper={profile.role === 'super_admin'} />} />
+                    <Route path="/super-admin/chain/:chainId" element={<ChainDetailsPage isSuper={profile.role === 'super_admin'} canEditLocals={profile.role === 'super_admin' || profile.role === 'chain_admin'} canManageUsers={profile.role === 'super_admin' || profile.role === 'chain_admin'} />} />
+                    {(profile.role === 'super_admin' || profile.role === 'chain_admin') && <Route path="/super-admin/chain/:chainId/users" element={<ChainUsersPage isSuper={profile.role === 'super_admin'} />} />}
                     <Route path="/super-admin/chain/:chainId/menu" element={<MenuListPage />} />
                     <Route path="/super-admin/chain/:chainId/create" element={<CreateItemPage />} />
                     <Route path="/super-admin/chain/:chainId/edit/:id" element={<CreateItemPage />} />
