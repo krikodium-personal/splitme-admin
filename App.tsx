@@ -4,7 +4,7 @@ import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate, Navigate 
 import { 
   LayoutDashboard, PlusCircle, List, Settings, LogOut, ShoppingBag,
   Eye, Store, Users, Grid, AlertTriangle, Loader2, Globe, ShieldCheck, RefreshCw,
-  MessageSquareQuote, BarChart3, Bell, X, CheckCircle2, DollarSign, Menu, FolderTree, Image, BrainCircuit, Percent, Moon, Sun
+  MessageSquareQuote, BarChart3, Bell, X, CheckCircle2, DollarSign, Menu, FolderTree, Image, BrainCircuit, Percent, Moon, Sun, ChevronDown, Check
 } from 'lucide-react';
 import CreateItemPage from './pages/CreateItemPage';
 import MenuListPage from './pages/MenuListPage';
@@ -111,10 +111,10 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
   // Pantallas de un restaurante (cadena): /super-admin/chain/:id y su menú central
   const chainIdFromPath = isSuper ? location.pathname.match(/^\/super-admin\/chain\/([^/]+)/)?.[1] : undefined;
   const isChainMenuRoute = !!chainIdFromPath && /^\/super-admin\/chain\/[^/]+\/(menu|create|edit|menu-structure|banners|promotions)/.test(location.pathname);
-  const [chainInfo, setChainInfo] = useState<{ id: string; name: string; menu_mode: MenuMode } | null>(null);
+  const [chainInfo, setChainInfo] = useState<{ id: string; name: string; menu_mode: MenuMode; logo_url?: string | null } | null>(null);
   useEffect(() => {
     if (!chainIdFromPath) { setChainInfo(null); return; }
-    supabase.from('chains').select('id, name, menu_mode').eq('id', chainIdFromPath).single()
+    supabase.from('chains').select('id, name, menu_mode, logo_url').eq('id', chainIdFromPath).single()
       .then(({ data }: any) => setChainInfo(data || null));
   }, [chainIdFromPath, location.pathname]);
   // El alcance del menú (central o de un local) se fija al dibujar, antes que las pantallas que lo leen
@@ -471,7 +471,16 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
   const chainNav = (close?: () => void) => (
     <>
       {!isChainAdmin && <SidebarLink to="/super-admin" icon={Globe} label="Panel global" onMobileClick={close} />}
-      <div className="px-4 py-2 mt-4 text-xs font-black text-gray-400 uppercase tracking-widest truncate">{chainInfo?.name || 'Cargando...'}</div>
+      <div className="mt-4 rounded-2xl border border-gray-100 p-2" role="group" aria-label={`Restaurante ${chainInfo?.name || ''}`}>
+      <div className="flex items-center gap-3 px-2 py-3 mb-1 border-b border-gray-100">
+        <div className="w-10 h-10 shrink-0 rounded-xl overflow-hidden bg-gray-50 border border-gray-100 flex items-center justify-center">
+          {chainInfo?.logo_url ? <img src={chainInfo.logo_url} alt="" className="w-full h-full object-cover" /> : <Store size={18} className="text-gray-400" />}
+        </div>
+        <div className="min-w-0">
+          <p className="text-[11px] text-gray-400 leading-tight">Restaurante</p>
+          <p className="font-medium text-gray-900 truncate leading-tight">{chainInfo?.name || 'Cargando...'}</p>
+        </div>
+      </div>
       <SidebarLink to={`/super-admin/chain/${chainIdFromPath}`} icon={Store} label={isChainAdmin ? 'Resumen y locales' : 'Locales y modo de menú'} onMobileClick={close} />
       {canManageUsers && <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/users`} icon={Users} label="Usuarios" onMobileClick={close} />}
       <div className="px-4 pt-4 pb-1 text-[10px] font-black text-gray-300 uppercase tracking-widest">Del restaurante</div>
@@ -485,6 +494,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
           <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/menu-structure`} icon={FolderTree} label="Estructura menú" onMobileClick={close} />
         </>
       )}
+      </div>
     </>
   );
 
@@ -661,7 +671,9 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
                 </select>
               )}
               {restaurant && profile?.role !== 'branch_admin' && <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{restaurant.name}</span>}
-              {!restaurant && chainInfo && <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{chainInfo.name}</span>}
+              {!restaurant && chainInfo && (isSuper && !isChainAdmin
+                ? <ChainSwitcher current={chainInfo} />
+                : <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{chainInfo.name}</span>)}
               {!restaurant && !chainInfo && profile?.role === 'super_admin' && <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-gray-200">Panel Central</span>}
             </div>
             {/* En el panel del restaurante el protagonista es su marca: Gustati va en el pie */}
@@ -746,6 +758,62 @@ export const useNewBatches = () => useContext(NewBatchesContext);
 // en el momento de dibujar (el Layout ya lo cargó), no cuando se arma el árbol de rutas.
 const ManagedMenuStructurePage: React.FC = () => <MenuStructurePage restaurant={CURRENT_RESTAURANT} />;
 const ManagedSettingsPage: React.FC = () => <SettingsPage restaurant={CURRENT_RESTAURANT} />;
+
+// Selector de restaurante para el super admin: cambia de cadena sin volver al Panel global
+const ChainSwitcher: React.FC<{ current: { id: string; name: string; logo_url?: string | null } }> = ({ current }) => {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [chains, setChains] = useState<{ id: string; name: string; logo_url: string | null }[]>([]);
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    if (!open || chains.length) return;
+    supabase.from('chains').select('id, name, logo_url').order('name').then(({ data }: any) => setChains(data || []));
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const cerrar = () => setOpen(false);
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar(); };
+    document.addEventListener('click', cerrar);
+    document.addEventListener('keydown', tecla);
+    return () => { document.removeEventListener('click', cerrar); document.removeEventListener('keydown', tecla); };
+  }, [open]);
+  const lista = chains.filter(c => c.name.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <div className="relative" onClick={e => e.stopPropagation()}>
+      <button
+        type="button" onClick={() => { setOpen(o => !o); setQ(''); }} aria-haspopup="listbox" aria-expanded={open}
+        className="bg-indigo-50 text-indigo-700 pl-3 pr-2 py-1 rounded-full text-xs font-bold border border-indigo-100 flex items-center gap-1.5 hover:bg-indigo-100 transition-colors"
+      >
+        <span className="truncate max-w-[160px]">{current.name}</span><ChevronDown size={14} />
+      </button>
+      {open && (
+        <div className="absolute left-0 mt-2 w-72 bg-white border border-gray-100 rounded-xl shadow-xl z-50 overflow-hidden">
+          <div className="p-2 border-b border-gray-100">
+            <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar restaurante" className="w-full px-3 py-2 text-sm bg-gray-50 border border-gray-100 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <ul role="listbox" className="max-h-72 overflow-y-auto py-1">
+            {lista.map(c => (
+              <li key={c.id}>
+                <button
+                  type="button" role="option" aria-selected={c.id === current.id}
+                  onClick={() => { setOpen(false); if (c.id !== current.id) navigate(`/super-admin/chain/${c.id}`); }}
+                  className={`w-full text-left px-3 py-2 text-sm flex items-center gap-3 hover:bg-gray-50 ${c.id === current.id ? 'text-indigo-700 font-medium' : 'text-gray-800'}`}
+                >
+                  <span className="w-7 h-7 rounded-lg overflow-hidden bg-gray-50 border border-gray-100 flex items-center justify-center shrink-0">
+                    {c.logo_url ? <img src={c.logo_url} alt="" className="w-full h-full object-cover" /> : <Store size={14} className="text-gray-400" />}
+                  </span>
+                  <span className="truncate flex-1">{c.name}</span>
+                  {c.id === current.id && <Check size={16} />}
+                </button>
+              </li>
+            ))}
+            {lista.length === 0 && <li className="px-3 py-3 text-sm text-gray-400">{chains.length ? 'Sin resultados' : 'Cargando...'}</li>}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const App: React.FC = () => {
   const [profile, setProfile] = useState<Profile | null>(null);
