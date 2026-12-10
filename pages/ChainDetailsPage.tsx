@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { MoreVertical, Copy, Edit3, ArrowLeft, Store, Plus, MapPin, Key, ExternalLink, Loader2, CheckCircle2, AlertTriangle, Save, X, Trash2, Users, TrendingUp, ShoppingBag } from 'lucide-react';
+import { MoreVertical, Copy, Edit3, ArrowLeft, Store, Plus, MapPin, Key, ExternalLink, Loader2, CheckCircle2, AlertTriangle, Save, X, Trash2, Users, TrendingUp, ShoppingBag, Percent, Wallet, Receipt } from 'lucide-react';
 import { supabase } from '../supabase';
 import PlatformFeePanel from '../components/PlatformFeePanel';
+import { resolveFeeTier, formatFeePercent, PlatformFeeTier } from '../lib/platformFee';
 import { Chain, MenuMode, MENU_MODES, Restaurant } from '../types';
 import NewRestaurantModal from '../components/NewRestaurantModal';
 import DuplicateLocalModal from '../components/DuplicateLocalModal';
@@ -38,6 +39,52 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
   const [toDuplicate, setToDuplicate] = useState<Restaurant | null>(null);
   const [toEdit, setToEdit] = useState<Restaurant | null>(null);
   const [menuLocal, setMenuLocal] = useState<string | null>(null);
+  // Números para el super admin de Gustati: cobros pagados de la cadena, comisión estimada y tramo vigente
+  const [negocio, setNegocio] = useState<{ ventas: number; cobros: number; comision: number; mesTx: number; mesVentas: number; tier: PlatformFeeTier | null; propio: boolean } | null>(null);
+  useEffect(() => {
+    if (!chainId || !isSuper) { setNegocio(null); return; }
+    let cancelado = false;
+    (async () => {
+      const dias = PERIODS.find(p => p.key === period)!.days;
+      const desde = new Date(Date.now() - dias * 86400000);
+      const inicioMes = new Date(desde.getFullYear(), desde.getMonth(), 1);
+      const { data: bs } = await supabase.from('branches').select('id').eq('chain_id', chainId);
+      const ids = (bs || []).map((b: any) => b.id);
+      const { data: ts } = await supabase.from('platform_fee_tiers').select('*').or(`chain_id.is.null,chain_id.eq.${chainId}`);
+      const propios = ((ts || []) as any[]).filter(t => t.chain_id === chainId);
+      const tiers = (propios.length ? propios : ((ts || []) as any[]).filter(t => !t.chain_id)) as PlatformFeeTier[];
+      const cargos: { mes: string; paid: number; monto: number }[] = [];
+      for (let from = 0; ids.length; from += 1000) {
+        const { data, error } = await supabase
+          .from('order_guest_charges')
+          .select('amount, paid_at, orders!inner(branch_id)')
+          .eq('status', 'paid')
+          .gte('paid_at', inicioMes.toISOString())
+          .in('orders.branch_id', ids)
+          .order('paid_at')
+          .range(from, from + 999);
+        if (error) break;
+        (data || []).forEach((c: any) => {
+          if (!c.paid_at) return;
+          const d = new Date(c.paid_at);
+          cargos.push({ mes: `${d.getFullYear()}-${d.getMonth()}`, paid: d.getTime(), monto: Number(c.amount || 0) });
+        });
+        if (!data || data.length < 1000) break;
+      }
+      const porMes: Record<string, { tx: number; ventas: number }> = {};
+      cargos.forEach(c => { const m = (porMes[c.mes] ||= { tx: 0, ventas: 0 }); m.tx += 1; m.ventas += c.monto; });
+      let ventas = 0, cobros = 0, comision = 0;
+      cargos.forEach(c => {
+        if (c.paid < desde.getTime()) return;
+        const t = resolveFeeTier(tiers, porMes[c.mes].tx, porMes[c.mes].ventas);
+        ventas += c.monto; cobros += 1; comision += c.monto * ((t?.fee_bps || 0) / 10000);
+      });
+      const ahora = new Date();
+      const actual = porMes[`${ahora.getFullYear()}-${ahora.getMonth()}`] || { tx: 0, ventas: 0 };
+      if (!cancelado) setNegocio({ ventas, cobros, comision, mesTx: actual.tx, mesVentas: actual.ventas, tier: resolveFeeTier(tiers, actual.tx, actual.ventas), propio: propios.length > 0 });
+    })();
+    return () => { cancelado = true; };
+  }, [chainId, period, isSuper]);
   useEffect(() => {
     if (!menuLocal) return;
     const cerrar = () => setMenuLocal(null);
@@ -317,14 +364,24 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
           </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {[
-            { label: 'Ventas', value: money((Object.values(summary) as { closed: number; sales: number; open: number }[]).reduce((a, x) => a + x.sales, 0)), icon: TrendingUp },
-            { label: 'Pedidos cerrados', value: (Object.values(summary) as { closed: number; sales: number; open: number }[]).reduce((a, x) => a + x.closed, 0), icon: ShoppingBag },
-            { label: 'Pedidos abiertos ahora', value: (Object.values(summary) as { closed: number; sales: number; open: number }[]).reduce((a, x) => a + x.open, 0), icon: Store },
-          ].map(k => (
+          {(() => {
+            const filas = Object.values(summary) as { closed: number; sales: number; open: number }[];
+            const cerrados = { label: 'Pedidos cerrados', value: filas.reduce((a, x) => a + x.closed, 0), icon: ShoppingBag };
+            const abiertos = { label: 'Pedidos abiertos ahora', value: filas.reduce((a, x) => a + x.open, 0), icon: Store };
+            if (!isSuper) return [{ label: 'Ventas', value: money(filas.reduce((a, x) => a + x.sales, 0)), icon: TrendingUp }, cerrados, abiertos];
+            const n = negocio;
+            return [
+              { label: 'Ventas cobradas', value: n ? money(n.ventas) : '-', icon: TrendingUp },
+              { label: 'Comisión para Gustati', value: n ? money(n.comision) : '-', icon: Wallet },
+              { label: `Comisión vigente${n?.propio ? ' (acuerdo propio)' : ''}`, value: n?.tier ? formatFeePercent(n.tier.fee_bps) : '-', hint: n ? `Este mes: ${n.mesTx.toLocaleString('es-AR')} cobros · ${money(n.mesVentas)}${n.tier?.label ? ` — ${n.tier.label}` : ''}` : undefined, icon: Percent },
+              { label: 'Cobros pagados', value: n ? n.cobros.toLocaleString('es-AR') : '-', icon: Receipt },
+              cerrados,
+              abiertos,
+            ];
+          })().map((k: any) => (
             <div key={k.label} className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 flex items-center gap-4">
-              <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center"><k.icon size={22} /></div>
-              <div><p className="text-[10px] font-black uppercase text-gray-400 tracking-widest">{k.label}</p><p className="text-2xl font-black text-gray-900">{k.value}</p></div>
+              <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center shrink-0"><k.icon size={22} /></div>
+              <div className="min-w-0"><p className="text-[10px] font-black uppercase text-gray-400 tracking-widest">{k.label}</p><p className="text-2xl font-black text-gray-900">{k.value}</p>{k.hint && <p className="text-xs text-gray-500 mt-1">{k.hint}</p>}</div>
             </div>
           ))}
         </div>
