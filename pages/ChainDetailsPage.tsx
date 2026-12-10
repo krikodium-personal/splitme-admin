@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Store, Plus, MapPin, Key, ExternalLink, Loader2, CheckCircle2, AlertTriangle, Save, X, Trash2, Users, TrendingUp, ShoppingBag } from 'lucide-react';
+import { Copy, ArrowLeft, Store, Plus, MapPin, Key, ExternalLink, Loader2, CheckCircle2, AlertTriangle, Save, X, Trash2, Users, TrendingUp, ShoppingBag } from 'lucide-react';
 import { supabase } from '../supabase';
 import { Chain, MenuMode, MENU_MODES, Restaurant } from '../types';
 import NewRestaurantModal from '../components/NewRestaurantModal';
+import DuplicateLocalModal from '../components/DuplicateLocalModal';
 
 // Restaurante (cadena): sus datos, el modo de menú y la lista de locales.
 const PERIODS = [
@@ -31,6 +32,7 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
   const [toDelete, setToDelete] = useState<{ kind: 'local' | 'chain'; id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [toDuplicate, setToDuplicate] = useState<Restaurant | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => { if (chainId) load(); }, [chainId]);
@@ -115,6 +117,19 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
 
   return (
     <div className="max-w-6xl mx-auto space-y-10 animate-in fade-in duration-500 pb-24">
+      {toDuplicate && chain && (
+        <DuplicateLocalModal
+          local={toDuplicate}
+          menuMode={chain.menu_mode}
+          onClose={() => setToDuplicate(null)}
+          onDone={nuevo => {
+            setToDuplicate(null);
+            setMessage({ type: 'success', text: `Local «${nuevo.name}» creado${nuevo.access_code ? ` (código ${nuevo.access_code})` : ''}. Agrega sus usuarios desde «Administrar usuarios».` });
+            window.scrollTo({ top: 0 }); document.getElementById('admin-scroll')?.scrollTo({ top: 0, behavior: 'smooth' });
+            load();
+          }}
+        />
+      )}
       <NewRestaurantModal isOpen={showNewLocal} chainId={chain.id} onClose={() => setShowNewLocal(false)} onSuccess={load} />
 
       {confirmMode && (
@@ -305,6 +320,14 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
                 <button className="mt-auto w-full bg-gray-50 text-gray-900 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all flex items-center justify-center gap-2 group/btn shadow-sm">
                   Administrar local <ExternalLink size={14} className="group-hover/btn:translate-x-1 group-hover/btn:-translate-y-1 transition-transform" />
                 </button>
+                {canEditLocals && (
+                  <button
+                    onClick={e => { e.stopPropagation(); setToDuplicate(l); }}
+                    className="mt-2 w-full py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest text-indigo-600 hover:bg-indigo-50 transition-colors flex items-center justify-center gap-2"
+                  >
+                    <Copy size={14} /> Duplicar local
+                  </button>
+                )}
                 {canEditLocals && (
                   <button
                     onClick={e => { e.stopPropagation(); setDeleteError(null); setToDelete({ kind: 'local', id: l.id, name: l.name }); }}

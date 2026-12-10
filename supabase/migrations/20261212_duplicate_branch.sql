@@ -1,0 +1,6 @@
+-- public.duplicate_branch(p_source, p_name, p_address, p_opts): duplica un local dentro de su restaurante.
+-- Siempre copia logo, banner, redes y contacto (el código de acceso lo genera el trigger).
+-- p_opts: {tables, menu, promos, fees}. No copia pedidos, meseros, usuarios ni Mercado Pago.
+-- En menú propio (per_local) copia categorías, secciones, platos, variantes y plantillas; en menú central
+-- copia menu_item_locales (precio, disponibilidad y stock del local). Requiere private.can_manage_chain.
+-- Definición completa: migración duplicate_branch_function aplicada en Supabase.
