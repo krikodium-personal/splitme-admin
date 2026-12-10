@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useRef, createContext, useContext } from 'react';
-import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate, useParams, Navigate } from 'react-router-dom';
 import { 
   LayoutDashboard, PlusCircle, List, Settings, LogOut, ShoppingBag,
   Eye, Store, Users, Grid, AlertTriangle, Loader2, Globe, ShieldCheck, RefreshCw,
@@ -27,6 +27,7 @@ import FeedbackPage from './pages/FeedbackPage';
 import BannersPage from './pages/BannersPage';
 import PromotionsPage from './pages/PromotionsPage';
 import AiAnalysisPage from './pages/AiAnalysisPage';
+import BusinessAnalysis from './components/BusinessAnalysis';
 import { Restaurant, Profile, setGlobalRestaurant, CURRENT_RESTAURANT, isChainLevel } from './types';
 import { isSupabaseConfigured, supabase } from './supabase';
 import logoClaro from './assets/gustati-wordmark-slogan-claro.svg';
@@ -481,6 +482,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
         </div>
       </div>
       <SidebarLink to={`/super-admin/chain/${chainIdFromPath}`} icon={LayoutDashboard} label="Resumen" onMobileClick={close} />
+      <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/analysis`} icon={BrainCircuit} label="Análisis" onMobileClick={close} />
       <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/locals`} icon={Store} label="Locales" onMobileClick={close} />
       {canManageUsers && <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/users`} icon={Users} label="Usuarios" onMobileClick={close} />}
       <div className="my-3 mx-2 border-t border-gray-100" role="separator" />
@@ -508,6 +510,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
         </div>
         <SidebarLink to="/super-admin" icon={BarChart3} label="Resultados" onMobileClick={close} />
         <SidebarLink to="/super-admin/restaurants" icon={Store} label="Restaurantes" active={dentroDeRestaurante || undefined} onMobileClick={close} />
+        <SidebarLink to="/super-admin/analysis" icon={BrainCircuit} label="Análisis" onMobileClick={close} />
         <SidebarLink to="/super-admin/settings" icon={Settings} label="Configuración" onMobileClick={close} />
       </div>
     );
@@ -770,6 +773,10 @@ export const useNewBatches = () => useContext(NewBatchesContext);
 
 // Pantallas que reciben el restaurante por prop: para el super admin se lee el restaurante que está administrando
 // en el momento de dibujar (el Layout ya lo cargó), no cuando se arma el árbol de rutas.
+const ChainAnalysisPage: React.FC = () => {
+  const { chainId } = useParams<{ chainId: string }>();
+  return <BusinessAnalysis scope="restaurante" chainId={chainId} />;
+};
 const ManagedMenuStructurePage: React.FC = () => <MenuStructurePage restaurant={CURRENT_RESTAURANT} />;
 const ManagedSettingsPage: React.FC = () => <SettingsPage restaurant={CURRENT_RESTAURANT} />;
 
@@ -962,11 +969,13 @@ const App: React.FC = () => {
                 {profile.role === 'super_admin' || isChainLevel(profile) ? (
                   <>
                     <Route path="/super-admin" element={profile.role === 'super_admin' ? <SuperAdminPage view="resultados" /> : <Navigate to={`/super-admin/chain/${profile.chain_id}`} />} />
+                    <Route path="/super-admin/analysis" element={profile.role === 'super_admin' ? <BusinessAnalysis scope="plataforma" /> : <Navigate to={`/super-admin/chain/${profile.chain_id}/analysis`} />} />
                     <Route path="/super-admin/restaurants" element={profile.role === 'super_admin' ? <SuperAdminPage view="restaurantes" /> : <Navigate to={`/super-admin/chain/${profile.chain_id}`} />} />
                     <Route path="/super-admin/settings" element={profile.role === 'super_admin' ? <SuperAdminPage view="configuracion" /> : <Navigate to={`/super-admin/chain/${profile.chain_id}`} />} />
                     <Route path="/super-admin/chain/:chainId/locals" element={<ChainDetailsPage view="locales" isSuper={profile.role === 'super_admin'} canEditLocals={profile.role === 'super_admin' || profile.role === 'chain_admin'} canManageUsers={profile.role === 'super_admin' || profile.role === 'chain_admin'} />} />
                     <Route path="/super-admin/chain/:chainId" element={<ChainDetailsPage isSuper={profile.role === 'super_admin'} canEditLocals={profile.role === 'super_admin' || profile.role === 'chain_admin'} canManageUsers={profile.role === 'super_admin' || profile.role === 'chain_admin'} />} />
                     {(profile.role === 'super_admin' || profile.role === 'chain_admin') && <Route path="/super-admin/chain/:chainId/users" element={<ChainUsersPage isSuper={profile.role === 'super_admin'} />} />}
+                    <Route path="/super-admin/chain/:chainId/analysis" element={<ChainAnalysisPage />} />
                     <Route path="/super-admin/chain/:chainId/menu" element={<MenuListPage />} />
                     <Route path="/super-admin/chain/:chainId/create" element={<CreateItemPage />} />
                     <Route path="/super-admin/chain/:chainId/edit/:id" element={<CreateItemPage />} />
