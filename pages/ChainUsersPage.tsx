@@ -158,9 +158,25 @@ const ChainUsersPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = false }) =>
                   <p className="font-black text-gray-900 truncate">{u.full_name || u.email || 'Sin nombre'}</p>
                   <p className="text-xs text-gray-400 truncate">{u.email}</p>
                   {u.role !== 'chain_admin' && (
-                    <p className="text-xs text-gray-500 mt-1">
-                      {u.branch_ids.length > 0 ? u.branch_ids.map(id => branchName[id] || '—').join(' · ') : 'Todos los locales'}
-                    </p>
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {u.branch_ids.length > 0 ? u.branch_ids.map(id => (
+                        <button
+                          key={id} type="button" onClick={() => navigate(`/super-admin/restaurant/${id}`)}
+                          className="px-2.5 py-1 rounded-full text-xs font-medium bg-gray-50 text-gray-700 border border-gray-200 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-colors flex items-center gap-1"
+                          title="Ir a este local"
+                        >
+                          <Store size={12} /> {branchName[id] || '—'}
+                        </button>
+                      )) : (
+                        <button
+                          type="button" onClick={() => navigate(`/super-admin/chain/${chainId}/locals`)}
+                          className="px-2.5 py-1 rounded-full text-xs font-medium bg-gray-50 text-gray-700 border border-gray-200 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-colors flex items-center gap-1"
+                          title="Ver los locales"
+                        >
+                          <Store size={12} /> Todos los locales
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
                 <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest shrink-0 ${ROLE_STYLE[u.role] || 'bg-gray-100 text-gray-600'}`}>{ROLE_LABEL[u.role] || u.role}</span>
