@@ -39,7 +39,10 @@ export const PlatformFeePanel: React.FC<Props> = ({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [confirmGlobal, setConfirmGlobal] = useState(false);
+  const [quitar, setQuitar] = useState<number | null>(null);
   const [borrador, setBorrador] = useState(false);
+  const firma = (ts: PlatformFeeTier[]) => JSON.stringify(ts.map(t => [Number(t.fee_bps) || 0, Number(t.min_transactions) || 0, Number(t.min_sales_amount) || 0, (t.label || '').trim()]));
+  const [guardado, setGuardado] = useState('');
   const [txCount, setTxCount] = useState(0);
   const [salesAmount, setSalesAmount] = useState(0);
 
@@ -83,6 +86,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
       }
 
       setTiers(used);
+      setGuardado(firma(used));
       setSource(src);
 
       if (chainId) {
@@ -388,7 +392,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
                     </td>
                     {editable && (
                       <td>
-                        <button type="button" className="gd-btn gd-btn-icon" onClick={() => removeTier(index)} aria-label={`Quitar tramo ${index + 1}`}>
+                        <button type="button" className="gd-btn gd-btn-icon" style={{ color: '#e11d48' }} onClick={() => setQuitar(index)} aria-label={`Quitar tramo ${index + 1}`}>
                           <Trash2 size={16} aria-hidden="true" />
                         </button>
                       </td>
@@ -415,7 +419,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
             <button type="button" onClick={resetToDefaults} className="gd-btn">
               <RefreshCw size={16} aria-hidden="true" /> Defaults 2% / 1% / 0,6%
             </button>
-            <button type="button" onClick={save} disabled={saving} className="gd-btn gd-btn-primary gd-push">
+            <button type="button" onClick={save} disabled={saving || (!borrador && firma(tiers) === guardado)} className="gd-btn gd-btn-primary gd-push">
               {saving ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}
               Guardar tramos
             </button>
@@ -423,6 +427,15 @@ export const PlatformFeePanel: React.FC<Props> = ({
         )}
 
         </>)}
+
+        {quitar !== null && (
+          <div className="gd-msg" data-kind="error" role="alertdialog" aria-label="Confirmar borrado">
+            <AlertCircle size={20} aria-hidden="true" />
+            <p>¿Quitar el tramo {quitar + 1}? Se aplica al guardar los tramos.</p>
+            <button type="button" className="gd-btn" onClick={() => setQuitar(null)}>Cancelar</button>
+            <button type="button" className="gd-btn gd-btn-primary" style={{ background: '#e11d48', borderColor: '#e11d48' }} onClick={() => { removeTier(quitar); setQuitar(null); }}>Sí, quitar</button>
+          </div>
+        )}
 
         {confirmGlobal && (
           <div className="gd-msg" data-kind="error" role="alertdialog" aria-label="Confirmar">
