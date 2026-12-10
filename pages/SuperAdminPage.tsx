@@ -81,8 +81,17 @@ const SuperAdminPage: React.FC = () => {
       const f = (filas[g.chainId] ||= { tx: 0, ventas: 0, comision: 0 });
       f.tx += g.tx; f.ventas += g.ventas; f.comision += g.ventas * ((tier?.fee_bps || 0) / 10000);
     });
+    // Tramo vigente de cada cadena: según el volumen del mes en curso (tramo propio si tiene acuerdo, si no el global)
+    const actual: Record<string, { tx: number; ventas: number }> = {};
+    negocio.cargos.forEach(c => { if (c.mes !== mesActual) return; const a = (actual[c.chainId] ||= { tx: 0, ventas: 0 }); a.tx += 1; a.ventas += c.monto; });
+    const tramos: Record<string, { tier: PlatformFeeTier | null; propio: boolean }> = {};
+    restaurants.forEach(r => {
+      const propio = !!porCadena[r.id]?.length;
+      const a = actual[r.id] || { tx: 0, ventas: 0 };
+      tramos[r.id] = { tier: resolveFeeTier(propio ? porCadena[r.id] : globales, a.tx, a.ventas), propio };
+    });
     const tot = Object.values(filas).reduce((a, f) => ({ tx: a.tx + f.tx, ventas: a.ventas + f.ventas, comision: a.comision + f.comision }), { tx: 0, ventas: 0, comision: 0 });
-    return { filas, tot };
+    return { filas, tot, tramos };
   })();
 
   const fetchRestaurants = async () => {
@@ -188,7 +197,7 @@ const SuperAdminPage: React.FC = () => {
         {negocio.cargado && restaurants.length > 0 && (
           <table className="gd-fee-table" aria-label="Detalle por restaurante">
             <thead>
-              <tr><th>Restaurante</th><th>Cobros</th><th>Ventas</th><th>Comisión Gustati</th></tr>
+              <tr><th>Restaurante</th><th>Cobros</th><th>Ventas</th><th>Comisión Gustati</th><th>% y tramo vigente</th></tr>
             </thead>
             <tbody>
               {[...restaurants]
@@ -200,6 +209,18 @@ const SuperAdminPage: React.FC = () => {
                     <td>{f.tx.toLocaleString('es-AR')}</td>
                     <td>{formatArs(f.ventas)}</td>
                     <td>{formatArs(f.comision)}</td>
+                    <td>
+                      {(() => {
+                        const t = resumenNegocio.tramos[r.id];
+                        if (!t?.tier) return '-';
+                        return (
+                          <>
+                            <strong>{formatFeePercent(t.tier.fee_bps)}</strong>
+                            <span className="gd-muted"> · {t.tier.label || `Tramo ${t.tier.sort_order}`}{t.propio ? ' (acuerdo propio)' : ''}</span>
+                          </>
+                        );
+                      })()}
+                    </td>
                   </tr>
                 ))}
             </tbody>
