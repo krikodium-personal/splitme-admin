@@ -13,10 +13,11 @@ const cargarGoogle = (): Promise<any> => {
   if (w.google?.maps?.importLibrary) return Promise.resolve(w.google);
   if (!cargando) {
     cargando = new Promise((resolve, reject) => {
+      // Con loading=async, importLibrary recién existe cuando Google avisa por el callback (no en onload)
+      w.__gmapsListo = () => resolve(w.google);
       const s = document.createElement('script');
-      s.src = `https://maps.googleapis.com/maps/api/js?key=${KEY}&v=weekly&loading=async&language=es`;
+      s.src = `https://maps.googleapis.com/maps/api/js?key=${KEY}&v=weekly&loading=async&language=es&callback=__gmapsListo`;
       s.async = true;
-      s.onload = () => resolve(w.google);
       s.onerror = () => { cargando = null; reject(new Error('No se pudo cargar Google Maps')); };
       document.head.appendChild(s);
     });
