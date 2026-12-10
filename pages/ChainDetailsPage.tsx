@@ -16,7 +16,9 @@ const PERIODS = [
 const money = (n: number) => `$${Math.round(n).toLocaleString('es-AR')}`;
 
 // Solo el super admin cambia el modo de menú, crea o borra locales y administra a los administradores del restaurante.
-const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; canManageUsers?: boolean }> = ({ isSuper = true, canEditLocals = isSuper, canManageUsers = isSuper }) => {
+const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; canManageUsers?: boolean; view?: 'resumen' | 'locales' }> = ({ isSuper = true, canEditLocals = isSuper, canManageUsers = isSuper, view = 'resumen' }) => {
+  const verResumen = view === 'resumen';
+  const verLocales = view === 'locales';
   const { chainId } = useParams<{ chainId: string }>();
   const navigate = useNavigate();
 
@@ -217,6 +219,7 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
         </div>
       )}
 
+      {verResumen && (<>
       {!isSuper && (
         <p className="text-sm text-gray-500 font-medium">Modo de menú: <strong className="text-gray-800">{MENU_MODES.find(m => m.value === chain.menu_mode)?.title}</strong></p>
       )}
@@ -303,7 +306,9 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
         </div>
       </section>)}
 
-      <section className="space-y-6 pt-10">
+      </>)}
+
+      {verLocales && (<section className="space-y-6">
         <div className="flex items-center justify-between gap-4">
           <div>
             <h2 className="text-2xl font-black text-gray-900 tracking-tight">Locales</h2>
@@ -372,9 +377,9 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
             <p className="text-gray-400 font-bold">Este restaurante todavía no tiene locales.</p>
           </div>
         )}
-      </section>
+      </section>)}
 
-      {canManageUsers && (
+      {verResumen && canManageUsers && (
         <section className="bg-white rounded-3xl border border-gray-100 p-6 flex items-center justify-between gap-4 flex-wrap">
           <div>
             <h2 className="text-xl font-black text-gray-900 tracking-tight">Usuarios del restaurante</h2>
@@ -386,7 +391,7 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
         </section>
       )}
 
-      {isSuper && locales.length === 0 && (
+      {verResumen && isSuper && locales.length === 0 && (
         <div className="flex justify-end">
           <button onClick={() => { setDeleteError(null); setToDelete({ kind: 'chain', id: chain.id, name: chain.name }); }} className="px-6 py-3 rounded-2xl text-xs font-black uppercase tracking-widest text-rose-500 hover:bg-rose-50 flex items-center gap-2">
             <Trash2 size={14} /> Borrar restaurante

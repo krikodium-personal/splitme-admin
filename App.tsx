@@ -481,7 +481,8 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
           <p className="font-medium text-gray-900 truncate leading-tight">{chainInfo?.name || 'Cargando...'}</p>
         </div>
       </div>
-      <SidebarLink to={`/super-admin/chain/${chainIdFromPath}`} icon={Store} label={isChainAdmin ? 'Resumen y locales' : 'Locales y modo de menú'} onMobileClick={close} />
+      <SidebarLink to={`/super-admin/chain/${chainIdFromPath}`} icon={LayoutDashboard} label="Resumen" onMobileClick={close} />
+      <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/locals`} icon={Store} label="Locales" onMobileClick={close} />
       {canManageUsers && <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/users`} icon={Users} label="Usuarios" onMobileClick={close} />}
       <div className="my-3 mx-2 border-t border-gray-100" role="separator" />
       <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/banners`} icon={Image} label="Banners" onMobileClick={close} />
@@ -508,7 +509,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
               {selectedRestaurant?.name || 'Cargando...'}
             </div>
             {selectedRestaurant?.chain_id && (
-              <SidebarLink to={`/super-admin/chain/${selectedRestaurant.chain_id}`} icon={Globe} label={`Locales de ${selectedRestaurant.chains?.name || 'restaurante'}`} onMobileClick={close} />
+              <SidebarLink to={`/super-admin/chain/${selectedRestaurant.chain_id}/locals`} icon={Globe} label={`Locales de ${selectedRestaurant.chains?.name || 'restaurante'}`} onMobileClick={close} />
             )}
             <SidebarLink to={`/super-admin/restaurant/${managedId}`} icon={Store} label="Datos del local" onMobileClick={close} />
             {!isChainAdmin && <SidebarLink to={`/super-admin/restaurant/${managedId}/users`} icon={Users} label="Usuarios" onMobileClick={close} />}
@@ -892,6 +893,7 @@ const App: React.FC = () => {
                 {profile.role === 'super_admin' || isChainLevel(profile) ? (
                   <>
                     <Route path="/super-admin" element={profile.role === 'super_admin' ? <SuperAdminPage /> : <Navigate to={`/super-admin/chain/${profile.chain_id}`} />} />
+                    <Route path="/super-admin/chain/:chainId/locals" element={<ChainDetailsPage view="locales" isSuper={profile.role === 'super_admin'} canEditLocals={profile.role === 'super_admin' || profile.role === 'chain_admin'} canManageUsers={profile.role === 'super_admin' || profile.role === 'chain_admin'} />} />
                     <Route path="/super-admin/chain/:chainId" element={<ChainDetailsPage isSuper={profile.role === 'super_admin'} canEditLocals={profile.role === 'super_admin' || profile.role === 'chain_admin'} canManageUsers={profile.role === 'super_admin' || profile.role === 'chain_admin'} />} />
                     {(profile.role === 'super_admin' || profile.role === 'chain_admin') && <Route path="/super-admin/chain/:chainId/users" element={<ChainUsersPage isSuper={profile.role === 'super_admin'} />} />}
                     <Route path="/super-admin/chain/:chainId/menu" element={<MenuListPage />} />
