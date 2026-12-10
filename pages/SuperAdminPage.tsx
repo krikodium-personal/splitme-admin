@@ -197,7 +197,7 @@ const SuperAdminPage: React.FC = () => {
         {negocio.cargado && restaurants.length > 0 && (
           <table className="gd-fee-table" aria-label="Detalle por restaurante">
             <thead>
-              <tr><th>Restaurante</th><th>Cobros</th><th>Ventas</th><th>Comisión Gustati</th><th>Tramo vigente</th></tr>
+              <tr><th>Restaurante</th><th>Tramo comisión</th><th>Cobros</th><th>Ventas</th><th>Comisión Gustati</th></tr>
             </thead>
             <tbody>
               {[...restaurants]
@@ -206,9 +206,6 @@ const SuperAdminPage: React.FC = () => {
                 .map(({ r, f }) => (
                   <tr key={r.id}>
                     <td>{r.name}</td>
-                    <td>{f.tx.toLocaleString('es-AR')}</td>
-                    <td>{formatArs(f.ventas)}</td>
-                    <td>{formatArs(f.comision)}</td>
                     <td>
                       {(() => {
                         const t = resumenNegocio.tramos[r.id];
@@ -221,6 +218,9 @@ const SuperAdminPage: React.FC = () => {
                         );
                       })()}
                     </td>
+                    <td>{f.tx.toLocaleString('es-AR')}</td>
+                    <td>{formatArs(f.ventas)}</td>
+                    <td>{formatArs(f.comision)}</td>
                   </tr>
                 ))}
             </tbody>
