@@ -1,6 +1,6 @@
 export type PlatformFeeTier = {
   id?: string;
-  branch_id?: string | null;
+  chain_id?: string | null;
   sort_order: number;
   fee_bps: number;
   min_transactions: number;
@@ -18,7 +18,7 @@ export type MonthVolume = {
 export type ResolvedFee = {
   feeBps: number;
   tier: PlatformFeeTier | null;
-  source: 'restaurant' | 'global' | 'none';
+  source: 'chain' | 'global' | 'none';
 };
 
 /** Inicio/fin del mes calendario en ISO (UTC local del navegador vía Date). */

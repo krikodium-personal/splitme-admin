@@ -3,8 +3,9 @@ import React, { useState } from 'react';
 import { supabase } from '../supabase';
 import { useNavigate } from 'react-router-dom';
 import { Lock, Mail, Loader2, AlertCircle, ShieldCheck, Zap, Eye, EyeOff, Moon, Sun } from 'lucide-react';
-import logoClaro from '../assets/gustati-wordmark-slogan-claro.svg';
-import logoOscuro from '../assets/gustati-wordmark-slogan-oscuro.svg';
+import logoIso from '../assets/gustati-isologo-naranja.svg';
+import logoClaro from '../assets/gustati-wordmark-claro.svg';
+import logoOscuro from '../assets/gustati-wordmark-oscuro.svg';
 import '../skin.css';
 
 // Accesos rápidos para pruebas: solo existen al correr el panel en local (npm run dev) y leen las cuentas de
@@ -52,7 +53,7 @@ const LoginPage: React.FC = () => {
       // 2. Obtener el perfil usando el UID (id) del usuario autenticado
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
-        .select('role, branch_id')
+        .select('role, branch_id, chain_id')
         .eq('id', authData.user.id)
         .maybeSingle();
 
@@ -117,8 +118,10 @@ const LoginPage: React.FC = () => {
 
       <div className="w-full max-w-md">
         <div className="flex flex-col items-center mb-8">
-          <img src={oscuro ? logoOscuro : logoClaro} alt="Gustati.app — Pide, comparte y disfruta" className="h-20 w-auto select-none" />
-          <p className="text-gray-500 text-sm mt-4">Panel de administración</p>
+          <img src={logoIso} alt="" className="h-20 w-20 select-none" />
+          <img src={oscuro ? logoOscuro : logoClaro} alt="Gustati.app" className="h-9 w-auto select-none mt-5" />
+          <p className="text-gray-700 text-base mt-2">Pide, comparte y disfruta</p>
+          <p className="text-gray-500 text-sm mt-5">Panel de administración</p>
         </div>
 
         <div className="bg-white border border-gray-100 p-8 rounded-[2.5rem] shadow-xl">

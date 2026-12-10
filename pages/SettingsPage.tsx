@@ -570,9 +570,9 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
            </form>
         </div>
 
-        {restaurant?.id && (
+        {restaurant?.chain_id && (
           <PlatformFeePanel
-            restaurantId={restaurant.id}
+            chainId={restaurant.chain_id}
             editable={false}
             title="Comisión Gustati.app"
             subtitle="Tramos por volumen del mes. La define el equipo Gustati.app; se liquida aparte (no se descuenta en Mercado Pago)."

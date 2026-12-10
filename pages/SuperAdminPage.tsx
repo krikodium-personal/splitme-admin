@@ -101,10 +101,10 @@ const SuperAdminPage: React.FC = () => {
       </section>
 
       <PlatformFeePanel
-        restaurantId={null}
+        chainId={null}
         editable
         title="Tramos globales de comisión"
-        subtitle="Defaults para todos los locales. Se pueden personalizar por local en su ficha. Liquidación aparte; no se descuenta en MP."
+        subtitle="Valen para todos los restaurantes, salvo los que tengan un acuerdo propio (se define en la ficha de cada restaurante). Todos los locales de un restaurante usan la misma comisión. Liquidación aparte; no se descuenta en MP."
       />
 
       {error && (

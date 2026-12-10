@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Copy, ArrowLeft, Store, Plus, MapPin, Key, ExternalLink, Loader2, CheckCircle2, AlertTriangle, Save, X, Trash2, Users, TrendingUp, ShoppingBag } from 'lucide-react';
 import { supabase } from '../supabase';
+import PlatformFeePanel from '../components/PlatformFeePanel';
 import { Chain, MenuMode, MENU_MODES, Restaurant } from '../types';
 import NewRestaurantModal from '../components/NewRestaurantModal';
 import DuplicateLocalModal from '../components/DuplicateLocalModal';
@@ -232,6 +233,17 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
           ))}
         </div>
       </section>
+
+      {chain?.id && (
+        <PlatformFeePanel
+          chainId={chain.id}
+          editable={isSuper}
+          title="Comisión Gustati.app"
+          subtitle={isSuper
+            ? 'Rige para todos los locales del restaurante. Si no hay acuerdo propio, se usan los tramos globales de la plataforma. Se liquida aparte; no se descuenta en Mercado Pago.'
+            : 'Rige para todos tus locales. La define el equipo Gustati.app y se liquida aparte (no se descuenta en Mercado Pago).'}
+        />
+      )}
 
       {isSuper && (<section className="bg-white rounded-[2.5rem] border border-gray-100 shadow-sm p-8 space-y-8">
         <div className="space-y-1.5 max-w-md">

@@ -13,7 +13,7 @@ import {
 
 type Props = {
   /** null = tramos globales */
-  restaurantId?: string | null;
+  chainId?: string | null;
   editable?: boolean;
   title?: string;
   subtitle?: string;
@@ -28,16 +28,17 @@ const emptyTier = (): PlatformFeeTier => ({
 });
 
 export const PlatformFeePanel: React.FC<Props> = ({
-  restaurantId = null,
+  chainId = null,
   editable = false,
   title = 'Comisión Gustati.app',
-  subtitle = 'Liquidación aparte con el local. No se descuenta en Mercado Pago.',
+  subtitle = 'Liquidación aparte con el restaurante. No se descuenta en Mercado Pago.',
 }) => {
   const [tiers, setTiers] = useState<PlatformFeeTier[]>([]);
-  const [source, setSource] = useState<'restaurant' | 'global' | 'none'>('none');
+  const [source, setSource] = useState<'chain' | 'global' | 'none'>('none');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [confirmGlobal, setConfirmGlobal] = useState(false);
   const [txCount, setTxCount] = useState(0);
   const [salesAmount, setSalesAmount] = useState(0);
 
@@ -53,18 +54,18 @@ export const PlatformFeePanel: React.FC<Props> = ({
     setMessage(null);
     try {
       let used: PlatformFeeTier[] = [];
-      let src: 'restaurant' | 'global' | 'none' = 'none';
+      let src: 'chain' | 'global' | 'none' = 'none';
 
-      if (restaurantId) {
+      if (chainId) {
         const { data: own, error: ownErr } = await supabase
           .from('platform_fee_tiers')
           .select('*')
-          .eq('branch_id', restaurantId)
+          .eq('chain_id', chainId)
           .order('sort_order');
         if (ownErr) throw ownErr;
         if (own && own.length > 0) {
           used = own;
-          src = 'restaurant';
+          src = 'chain';
         }
       }
 
@@ -72,7 +73,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
         const { data: global, error: gErr } = await supabase
           .from('platform_fee_tiers')
           .select('*')
-          .is('branch_id', null)
+          .is('chain_id', null)
           .order('sort_order');
         if (gErr) throw gErr;
         used = global || [];
@@ -82,13 +83,14 @@ export const PlatformFeePanel: React.FC<Props> = ({
       setTiers(used);
       setSource(src);
 
-      if (restaurantId) {
-        const startIso = start.toISOString();
-        const endIso = end.toISOString();
-        const { data: orders, error: oErr } = await supabase
-          .from('orders')
-          .select('id, order_guest_charges(amount, status, paid_at)')
-          .eq('branch_id', restaurantId);
+      if (chainId) {
+        // El volumen es el de todos los locales de la cadena
+        const { data: locales, error: lErr } = await supabase.from('branches').select('id').eq('chain_id', chainId);
+        if (lErr) throw lErr;
+        const ids = (locales || []).map((l: any) => l.id);
+        const { data: orders, error: oErr } = ids.length
+          ? await supabase.from('orders').select('id, order_guest_charges(amount, status, paid_at)').in('branch_id', ids)
+          : { data: [] as any[], error: null };
         if (oErr) throw oErr;
         let count = 0;
         let sales = 0;
@@ -120,7 +122,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restaurantId]);
+  }, [chainId]);
 
   const updateTier = (index: number, patch: Partial<PlatformFeeTier>) => {
     setTiers(prev => prev.map((t, i) => (i === index ? { ...t, ...patch } : t)));
@@ -132,7 +134,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
       {
         ...emptyTier(),
         sort_order: (prev[prev.length - 1]?.sort_order || 0) + 1,
-        branch_id: restaurantId,
+        chain_id: chainId,
       },
     ]);
   };
@@ -145,7 +147,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
     setTiers(DEFAULT_TIER_DRAFTS.map((t, i) => ({
       ...t,
       sort_order: i + 1,
-      branch_id: restaurantId,
+      chain_id: chainId,
     })));
   };
 
@@ -155,14 +157,14 @@ export const PlatformFeePanel: React.FC<Props> = ({
     try {
       // Borrar tramos del scope y reinsertar
       let del = supabase.from('platform_fee_tiers').delete();
-      del = restaurantId
-        ? del.eq('branch_id', restaurantId)
-        : del.is('branch_id', null);
+      del = chainId
+        ? del.eq('chain_id', chainId)
+        : del.is('chain_id', null);
       const { error: delErr } = await del;
       if (delErr) throw delErr;
 
       const payload = tiers.map((t, i) => ({
-        branch_id: restaurantId,
+        chain_id: chainId,
         sort_order: i + 1,
         fee_bps: Math.min(10000, Math.max(0, Math.round(Number(t.fee_bps) || 0))),
         min_transactions: Math.max(0, Math.round(Number(t.min_transactions) || 0)),
@@ -185,17 +187,17 @@ export const PlatformFeePanel: React.FC<Props> = ({
     }
   };
 
-  const useGlobalForRestaurant = async () => {
-    if (!restaurantId) return;
-    if (!confirm('¿Borrar tramos personalizados de este local y volver a los globales?')) return;
+  const useGlobalForChain = async () => {
+    if (!chainId) return;
+    setConfirmGlobal(false);
     setSaving(true);
     try {
       const { error } = await supabase
         .from('platform_fee_tiers')
         .delete()
-        .eq('branch_id', restaurantId);
+        .eq('chain_id', chainId);
       if (error) throw error;
-      setMessage({ type: 'success', text: 'Este local vuelve a usar los tramos globales.' });
+      setMessage({ type: 'success', text: 'Este restaurante vuelve a usar los tramos globales.' });
       await load();
     } catch (err: any) {
       setMessage({ type: 'error', text: err?.message || 'No se pudo volver a globales.' });
@@ -204,12 +206,12 @@ export const PlatformFeePanel: React.FC<Props> = ({
     }
   };
 
-  const copyGlobalToRestaurant = async () => {
-    if (!restaurantId) return;
+  const copyGlobalToChain = async () => {
+    if (!chainId) return;
     const { data: global, error } = await supabase
       .from('platform_fee_tiers')
       .select('*')
-      .is('branch_id', null)
+      .is('chain_id', null)
       .order('sort_order');
     if (error) {
       setMessage({ type: 'error', text: error.message });
@@ -218,11 +220,11 @@ export const PlatformFeePanel: React.FC<Props> = ({
     setTiers((global || []).map((t, i) => ({
       ...t,
       id: undefined,
-      branch_id: restaurantId,
+      chain_id: chainId,
       sort_order: i + 1,
     })));
-    setSource('restaurant');
-    setMessage({ type: 'success', text: 'Copié los globales. Revisa y guarda para personalizar este local.' });
+    setSource('chain');
+    setMessage({ type: 'success', text: 'Se copiaron los tramos globales. Revisa y guarda para personalizar este restaurante.' });
   };
 
   if (loading) {
@@ -236,7 +238,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
     );
   }
 
-  const sourceLabel = source === 'restaurant' ? 'Personalizados de este local' : source === 'global' ? 'Globales (todos los locales)' : 'Sin definir';
+  const sourceLabel = source === 'chain' ? 'Acuerdo propio de este restaurante' : source === 'global' ? 'Globales de la plataforma' : 'Sin definir';
 
   return (
     <div className="gdash">
@@ -246,7 +248,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
             <h2 id="gd-fee-title" className="gd-heading">{title}</h2>
             <p className="gd-muted">{subtitle}</p>
           </div>
-          {restaurantId && (
+          {chainId && (
             <div>
               <p className="gd-muted">Mes en curso</p>
               <p style={{ textTransform: 'capitalize', fontWeight: 500 }}>{monthLabel}</p>
@@ -254,7 +256,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
           )}
         </div>
 
-        {restaurantId && (
+        {chainId && (
           <dl className="gd-strip">
             <Stat label="Transacciones pagadas" value={String(txCount)} />
             <Stat label="Ventas pagadas" value={formatArs(salesAmount)} />
@@ -377,20 +379,29 @@ export const PlatformFeePanel: React.FC<Props> = ({
             <button type="button" onClick={resetToDefaults} className="gd-btn">
               <RefreshCw size={16} aria-hidden="true" /> Defaults 2% / 1% / 0,6%
             </button>
-            {restaurantId && source === 'global' && (
-              <button type="button" onClick={copyGlobalToRestaurant} className="gd-btn">
-                Personalizar este local
+            {chainId && source === 'global' && (
+              <button type="button" onClick={copyGlobalToChain} className="gd-btn">
+                Acordar tramos propios
               </button>
             )}
-            {restaurantId && source === 'restaurant' && (
-              <button type="button" onClick={useGlobalForRestaurant} className="gd-btn">
-                Volver a globales
+            {chainId && source === 'chain' && (
+              <button type="button" onClick={() => setConfirmGlobal(true)} className="gd-btn">
+                Volver a los globales
               </button>
             )}
             <button type="button" onClick={save} disabled={saving} className="gd-btn gd-btn-primary gd-push">
               {saving ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}
               Guardar tramos
             </button>
+          </div>
+        )}
+
+        {confirmGlobal && (
+          <div className="gd-msg" data-kind="error" role="alertdialog" aria-label="Confirmar">
+            <AlertCircle size={20} aria-hidden="true" />
+            <p>Se borrará el acuerdo propio de este restaurante y pasará a los tramos globales.</p>
+            <button type="button" className="gd-btn" onClick={() => setConfirmGlobal(false)}>Cancelar</button>
+            <button type="button" className="gd-btn gd-btn-primary" onClick={useGlobalForChain}>Sí, volver a globales</button>
           </div>
         )}
 

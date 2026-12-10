@@ -20,7 +20,6 @@ const DuplicateLocalModal: React.FC<Props> = ({ local, menuMode, onClose, onDone
   const [tables, setTables] = useState(true);
   const [menu, setMenu] = useState(true);
   const [promos, setPromos] = useState(true);
-  const [fees, setFees] = useState(true);
   const [logoUrl, setLogoUrl] = useState<string | null>(local.logo_url || null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -46,7 +45,7 @@ const DuplicateLocalModal: React.FC<Props> = ({ local, menuMode, onClose, onDone
     setBusy(true); setError(null);
     const { data: id, error: err } = await (supabase as any).rpc('duplicate_branch', {
       p_source: local.id, p_name: name.trim(), p_address: addr.address.trim(),
-      p_opts: { tables, menu, promos: promos && promosPosibles, fees },
+      p_opts: { tables, menu, promos: promos && promosPosibles },
     });
     if (err) { setBusy(false); setError(err.message || 'No se pudo duplicar el local.'); return; }
     if (logoFile) {
@@ -76,7 +75,6 @@ const DuplicateLocalModal: React.FC<Props> = ({ local, menuMode, onClose, onDone
       key: 'promos', checked: promos && promosPosibles, set: setPromos, disabled: !promosPosibles,
       title: 'Banners y promociones', text: promosPosibles ? 'Los banners y promociones propios del local.' : 'Requiere copiar el menú del local.',
     },
-    { key: 'fees', checked: fees, set: setFees, title: 'Comisión Gustati.app', text: 'Los tramos de comisión por volumen del local original.' },
   ];
 
   return (
