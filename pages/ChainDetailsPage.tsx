@@ -260,7 +260,7 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
 
       {isSuper && (<section className="bg-white rounded-[2.5rem] border border-gray-100 shadow-sm p-8 space-y-8">
         <div className="space-y-1.5 max-w-md">
-          <label className="text-[10px] font-black uppercase text-gray-400 tracking-widest ml-1">Nombre del restaurante</label>
+          <label className="text-[10px] font-black uppercase text-gray-400 tracking-widest ml-1">Nombre de la cadena</label>
           <input
             type="text"
             value={name}
