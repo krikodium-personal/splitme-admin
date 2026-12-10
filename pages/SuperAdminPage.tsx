@@ -26,7 +26,7 @@ const SuperAdminPage: React.FC = () => {
     try {
       const { data, error: fetchError } = await supabase
         .from('chains')
-        .select('id, name, logo_url, menu_mode, locales:restaurants(id)')
+        .select('id, name, logo_url, menu_mode, locales:branches(id)')
         .order('name');
       
       if (fetchError) throw fetchError;

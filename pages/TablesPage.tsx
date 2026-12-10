@@ -71,7 +71,7 @@ const TablesPage: React.FC = () => {
         event: 'INSERT',
         schema: 'public',
         table: 'orders',
-        filter: `restaurant_id=eq.${CURRENT_RESTAURANT.id}`
+        filter: `branch_id=eq.${CURRENT_RESTAURANT.id}`
       }, (payload) => {
         // Cuando se crea una orden, marcar la mesa como ocupada
         const newOrder = payload.new;
@@ -87,7 +87,7 @@ const TablesPage: React.FC = () => {
         event: 'UPDATE',
         schema: 'public',
         table: 'orders',
-        filter: `restaurant_id=eq.${CURRENT_RESTAURANT.id}`
+        filter: `branch_id=eq.${CURRENT_RESTAURANT.id}`
       }, (payload) => {
         // Cuando se cierra una orden (status = 'Pagado' o 'CERRADO'), liberar la mesa
         const updatedOrder = payload.new;
@@ -119,7 +119,7 @@ const TablesPage: React.FC = () => {
       const { data: tablesData, error: tablesError } = await supabase
         .from('tables')
         .select('*')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id);
+        .eq('branch_id', CURRENT_RESTAURANT.id);
       
       if (tablesError) throw tablesError;
 
@@ -127,7 +127,7 @@ const TablesPage: React.FC = () => {
       const { data: openOrders, error: ordersError } = await supabase
         .from('orders')
         .select('table_id, status')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id)
+        .eq('branch_id', CURRENT_RESTAURANT.id)
         .in('status', ['ABIERTO', 'SOLICITADO']);
 
       if (ordersError) {
@@ -170,7 +170,7 @@ const TablesPage: React.FC = () => {
             .from('tables')
             .update({ status })
             .eq('id', id)
-            .eq('restaurant_id', CURRENT_RESTAURANT.id)
+            .eq('branch_id', CURRENT_RESTAURANT.id)
         );
         
         const results = await Promise.all(updatePromises);
@@ -185,7 +185,7 @@ const TablesPage: React.FC = () => {
       const { data: waitersData, error: waitersError } = await supabase
         .from('waiters')
         .select('id, nickname, full_name, profile_photo_url, is_active')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id)
+        .eq('branch_id', CURRENT_RESTAURANT.id)
         .eq('is_active', true);
       
       if (waitersError) throw waitersError;
@@ -229,7 +229,7 @@ const TablesPage: React.FC = () => {
       const { data: existingTable } = await supabase
         .from('tables')
         .select('id')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id)
+        .eq('branch_id', CURRENT_RESTAURANT.id)
         .eq('table_number', newTableData.number.trim())
         .maybeSingle();
 
@@ -242,7 +242,7 @@ const TablesPage: React.FC = () => {
       const { error } = await supabase
         .from('tables')
         .insert([{
-          restaurant_id: CURRENT_RESTAURANT.id,
+          branch_id: CURRENT_RESTAURANT.id,
           table_number: newTableData.number.trim(),
           capacity: newTableData.capacity,
           waiter_id: newTableData.waiter_id === 'none' ? null : newTableData.waiter_id,

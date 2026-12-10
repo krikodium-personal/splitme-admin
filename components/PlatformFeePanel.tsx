@@ -59,7 +59,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
         const { data: own, error: ownErr } = await supabase
           .from('platform_fee_tiers')
           .select('*')
-          .eq('restaurant_id', restaurantId)
+          .eq('branch_id', restaurantId)
           .order('sort_order');
         if (ownErr) throw ownErr;
         if (own && own.length > 0) {
@@ -72,7 +72,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
         const { data: global, error: gErr } = await supabase
           .from('platform_fee_tiers')
           .select('*')
-          .is('restaurant_id', null)
+          .is('branch_id', null)
           .order('sort_order');
         if (gErr) throw gErr;
         used = global || [];
@@ -88,7 +88,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
         const { data: orders, error: oErr } = await supabase
           .from('orders')
           .select('id, order_guest_charges(amount, status, paid_at)')
-          .eq('restaurant_id', restaurantId);
+          .eq('branch_id', restaurantId);
         if (oErr) throw oErr;
         let count = 0;
         let sales = 0;
@@ -132,7 +132,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
       {
         ...emptyTier(),
         sort_order: (prev[prev.length - 1]?.sort_order || 0) + 1,
-        restaurant_id: restaurantId,
+        branch_id: restaurantId,
       },
     ]);
   };
@@ -145,7 +145,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
     setTiers(DEFAULT_TIER_DRAFTS.map((t, i) => ({
       ...t,
       sort_order: i + 1,
-      restaurant_id: restaurantId,
+      branch_id: restaurantId,
     })));
   };
 
@@ -156,13 +156,13 @@ export const PlatformFeePanel: React.FC<Props> = ({
       // Borrar tramos del scope y reinsertar
       let del = supabase.from('platform_fee_tiers').delete();
       del = restaurantId
-        ? del.eq('restaurant_id', restaurantId)
-        : del.is('restaurant_id', null);
+        ? del.eq('branch_id', restaurantId)
+        : del.is('branch_id', null);
       const { error: delErr } = await del;
       if (delErr) throw delErr;
 
       const payload = tiers.map((t, i) => ({
-        restaurant_id: restaurantId,
+        branch_id: restaurantId,
         sort_order: i + 1,
         fee_bps: Math.min(10000, Math.max(0, Math.round(Number(t.fee_bps) || 0))),
         min_transactions: Math.max(0, Math.round(Number(t.min_transactions) || 0)),
@@ -193,7 +193,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
       const { error } = await supabase
         .from('platform_fee_tiers')
         .delete()
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
       if (error) throw error;
       setMessage({ type: 'success', text: 'Este local vuelve a usar los tramos globales.' });
       await load();
@@ -209,7 +209,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
     const { data: global, error } = await supabase
       .from('platform_fee_tiers')
       .select('*')
-      .is('restaurant_id', null)
+      .is('branch_id', null)
       .order('sort_order');
     if (error) {
       setMessage({ type: 'error', text: error.message });
@@ -218,7 +218,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
     setTiers((global || []).map((t, i) => ({
       ...t,
       id: undefined,
-      restaurant_id: restaurantId,
+      branch_id: restaurantId,
       sort_order: i + 1,
     })));
     setSource('restaurant');

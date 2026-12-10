@@ -33,7 +33,7 @@ async function getHmacKey(secret: string): Promise<CryptoKey> {
 }
 
 export type OAuthStatePayload = {
-  restaurant_id: string;
+  branch_id: string;
   user_id: string;
   return_url: string;
   test_token: boolean;
@@ -69,7 +69,7 @@ export async function parseOAuthState(
   if (!valid) throw new Error("Estado OAuth no verificado");
 
   const payload = JSON.parse(new TextDecoder().decode(base64UrlDecode(body))) as OAuthStatePayload;
-  if (!payload.restaurant_id || !payload.user_id || !payload.return_url || !payload.exp) {
+  if (!payload.branch_id || !payload.user_id || !payload.return_url || !payload.exp) {
     throw new Error("Estado OAuth incompleto");
   }
   if (!payload.code_verifier) throw new Error("Estado OAuth sin code_verifier (PKCE)");
@@ -179,13 +179,13 @@ export async function assertRestaurantPaymentAccess(
 ) {
   const { data: profile, error } = await supabaseAdmin
     .from("profiles")
-    .select("role, restaurant_id")
+    .select("role, branch_id")
     .eq("id", userId)
     .single();
 
   if (error || !profile) throw new Error("Perfil no encontrado");
   if (profile.role === "super_admin") return;
-  if (profile.role === "restaurant_admin" && profile.restaurant_id === restaurantId) return;
+  if (profile.role === "branch_admin" && profile.branch_id === restaurantId) return;
   throw new Error("No tenés permiso para configurar pagos de este restaurante");
 }
 

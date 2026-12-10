@@ -2,7 +2,7 @@ import { CURRENT_RESTAURANT, MenuMode } from '../types';
 
 /**
  * Alcance del menú que están viendo las pantallas de Productos, Añadir y Estructura del menú.
- *  - "chain": se edita el menú CENTRAL del restaurante (filas con restaurant_id nulo y chain_id).
+ *  - "chain": se edita el menú CENTRAL del restaurante (filas con branch_id nulo y chain_id).
  *  - "local": se trabaja dentro de un local. Si el restaurante usa menú propio por local, las filas son del local;
  *    si usa menú compartido, las filas son las del restaurante y el local solo ajusta precio, disponibilidad y stock.
  */
@@ -46,15 +46,15 @@ export const getMenuScope = (): MenuScope | null => {
 /** Filtro PostgREST (para .or) que selecciona las filas del menú del alcance actual */
 export const menuOwnerOr = (s: MenuScope | null = getMenuScope()): string => {
   if (!s) return 'id.is.null';
-  if (s.centralMenu && s.chainId) return `and(chain_id.eq.${s.chainId},restaurant_id.is.null)`;
-  return `restaurant_id.eq.${s.restaurantId}`;
+  if (s.centralMenu && s.chainId) return `and(chain_id.eq.${s.chainId},branch_id.is.null)`;
+  return `branch_id.eq.${s.restaurantId}`;
 };
 
 /** Campos de propietario para insertar una fila de menú en el alcance actual */
-export const menuOwnerFields = (s: MenuScope | null = getMenuScope()): { restaurant_id: string | null; chain_id?: string | null } => {
-  if (!s) return { restaurant_id: null };
-  if (s.centralMenu) return { restaurant_id: null, chain_id: s.chainId };
-  return { restaurant_id: s.restaurantId };
+export const menuOwnerFields = (s: MenuScope | null = getMenuScope()): { branch_id: string | null; chain_id?: string | null } => {
+  if (!s) return { branch_id: null };
+  if (s.centralMenu) return { branch_id: null, chain_id: s.chainId };
+  return { branch_id: s.restaurantId };
 };
 
 /** Identificador para claves locales (etiquetas guardadas, carpeta de imágenes) */
@@ -71,14 +71,14 @@ export const menuPath = (path: string, s: MenuScope | null = getMenuScope()): st
  */
 export const contentOwnerOr = (s: MenuScope | null = getMenuScope()): string => {
   if (!s) return 'id.is.null';
-  if (s.kind === 'chain' && s.chainId) return `and(chain_id.eq.${s.chainId},restaurant_id.is.null)`;
-  return `restaurant_id.eq.${s.restaurantId}`;
+  if (s.kind === 'chain' && s.chainId) return `and(chain_id.eq.${s.chainId},branch_id.is.null)`;
+  return `branch_id.eq.${s.restaurantId}`;
 };
 
-export const contentOwnerFields = (s: MenuScope | null = getMenuScope()): { restaurant_id: string | null; chain_id?: string | null } => {
-  if (!s) return { restaurant_id: null };
-  if (s.kind === 'chain') return { restaurant_id: null, chain_id: s.chainId };
-  return { restaurant_id: s.restaurantId };
+export const contentOwnerFields = (s: MenuScope | null = getMenuScope()): { branch_id: string | null; chain_id?: string | null } => {
+  if (!s) return { branch_id: null };
+  if (s.kind === 'chain') return { branch_id: null, chain_id: s.chainId };
+  return { branch_id: s.restaurantId };
 };
 
 /** ¿Una fila del restaurante (con sus locales elegidos) aplica a este local? Sin locales elegidos = todos. */

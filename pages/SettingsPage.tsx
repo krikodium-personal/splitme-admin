@@ -125,8 +125,8 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
       // Cargar configuración de Mercado Pago
       const { data: mpData, error: mpError } = await supabase
         .from('payment_configs')
-        .select('id, restaurant_id, key_alias, key_alias_test, token_cbu, token_cbu_test, oauth_test_mode, oauth_requires_reconnect, user_account, oauth_connected_at, token_expires_at, provider, is_active, created_at, platform_fee_bps')
-        .eq('restaurant_id', restaurant.id)
+        .select('id, branch_id, key_alias, key_alias_test, token_cbu, token_cbu_test, oauth_test_mode, oauth_requires_reconnect, user_account, oauth_connected_at, token_expires_at, provider, is_active, created_at, platform_fee_bps')
+        .eq('branch_id', restaurant.id)
         .eq('provider', 'mercadopago')
         .maybeSingle();
       
@@ -141,8 +141,8 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
       // Cargar configuración de Transferencia (buscar por cualquier banco de la lista)
       const { data: transferData, error: transferError } = await supabase
         .from('payment_configs')
-        .select('id, restaurant_id, token_cbu, key_alias, user_account, provider, is_active, created_at')
-        .eq('restaurant_id', restaurant.id)
+        .select('id, branch_id, token_cbu, key_alias, user_account, provider, is_active, created_at')
+        .eq('branch_id', restaurant.id)
         .in('provider', bankOptions)
         .maybeSingle();
       
@@ -173,7 +173,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
       const returnUrl = `${window.location.origin}/admin/settings?tab=payments`;
       const { data, error } = await supabase.functions.invoke('mercadopago-oauth-start', {
         body: {
-          restaurant_id: restaurant.id,
+          branch_id: restaurant.id,
           return_url: returnUrl,
           test_mode: mpConnectTestMode,
         },
@@ -262,7 +262,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
       const { data: existingTransfer } = await supabase
         .from('payment_configs')
         .select('id, provider')
-        .eq('restaurant_id', restaurant.id)
+        .eq('branch_id', restaurant.id)
         .in('provider', bankOptions)
         .maybeSingle();
 
@@ -277,7 +277,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
 
       // Guardar el banco en provider y el número de cuenta en user_account
       const payload = {
-        restaurant_id: restaurant.id,
+        branch_id: restaurant.id,
         token_cbu: transferCBU.trim(), // token_cbu contiene el CBU
         key_alias: transferAlias.trim(), // key_alias contiene el alias
         user_account: transferAccountNumber.trim(), // user_account contiene el Nro de cuenta
@@ -322,7 +322,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
       if (err.message?.includes('duplicate key') || err.message?.includes('unique constraint')) {
         setTransferMessage({ 
           type: 'error', 
-          text: 'Error: La restricción única en la base de datos no permite múltiples métodos de pago. Asegúrate de que la restricción única sea compuesta (restaurant_id, provider) en lugar de solo restaurant_id.' 
+          text: 'Error: La restricción única en la base de datos no permite múltiples métodos de pago. Asegúrate de que la restricción única sea compuesta (branch_id, provider) en lugar de solo branch_id.' 
         });
       } else {
         setTransferMessage({ 
@@ -365,7 +365,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ restaurant }) => {
       }
 
       const { data: updatedRows, error } = await supabase
-        .from('restaurants')
+        .from('branches')
         .update({ name: restName, address: restAddress, logo_url: finalLogoUrl, instagram_url: restInstagram.trim() || null, tiktok_url: restTiktok.trim() || null, facebook_url: restFacebook.trim() || null, youtube_url: restYoutube.trim() || null, website_url: restWebsite.trim() || null, contact_email: restContactEmail.trim() || null })
         .eq('id', restaurant.id)
         .select('id');

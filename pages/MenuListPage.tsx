@@ -142,7 +142,7 @@ const MenuListPage: React.FC = () => {
         let merged: any[] = itemData as any[];
         if (ajustesLocal && scope?.restaurantId) {
           // Ajustes del local sobre el menú central: precio, disponibilidad y stock (el stock siempre es del local)
-          const { data: ovs } = await (supabase as any).from('menu_item_locales').select('*').eq('restaurant_id', scope.restaurantId);
+          const { data: ovs } = await (supabase as any).from('menu_item_locales').select('*').eq('branch_id', scope.restaurantId);
           const byItem: Record<string, any> = {};
           (ovs || []).forEach((o: any) => { byItem[o.menu_item_id] = o; });
           merged = merged.map(it => {
@@ -202,7 +202,7 @@ const MenuListPage: React.FC = () => {
     e.stopPropagation();
     const newVal = !currentAvailability;
     const { error } = ajustesLocal && scope?.restaurantId
-      ? await (supabase as any).from('menu_item_locales').upsert({ menu_item_id: id, restaurant_id: scope.restaurantId, is_available: newVal, updated_at: new Date().toISOString() }, { onConflict: 'menu_item_id,restaurant_id' })
+      ? await (supabase as any).from('menu_item_locales').upsert({ menu_item_id: id, branch_id: scope.restaurantId, is_available: newVal, updated_at: new Date().toISOString() }, { onConflict: 'menu_item_id,branch_id' })
       : await supabase.from('menu_items').update({ availability: newVal, is_available: newVal }).eq('id', id);
     
     if (!error) {
@@ -231,13 +231,13 @@ const MenuListPage: React.FC = () => {
     const stock = settingsStock.trim() === '' ? null : Math.max(0, Math.trunc(Number(settingsStock)));
     const row = {
       menu_item_id: itemToSettings.id,
-      restaurant_id: scope.restaurantId,
+      branch_id: scope.restaurantId,
       price: scope.localPrices ? price : null,
       is_available: settingsAvailable,
       stock_quantity: stock,
       updated_at: new Date().toISOString(),
     };
-    const { error } = await (supabase as any).from('menu_item_locales').upsert(row, { onConflict: 'menu_item_id,restaurant_id' });
+    const { error } = await (supabase as any).from('menu_item_locales').upsert(row, { onConflict: 'menu_item_id,branch_id' });
     setSavingSettings(false);
     if (error) { alert(`No se pudieron guardar los ajustes: ${error.message}`); return; }
     setItems(prev => prev.map((it: any) => it.id === itemToSettings.id ? {

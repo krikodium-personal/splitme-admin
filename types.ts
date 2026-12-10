@@ -10,7 +10,7 @@ export interface Restaurant {
   chains?: { name: string; menu_mode?: MenuMode } | null;
 }
 
-// Restaurante (cadena): agrupa uno o más locales. Cada fila de "restaurants" en la base es un LOCAL.
+// Restaurante (cadena): agrupa uno o más locales. Cada fila de "branches" en la base es un LOCAL.
 export type MenuMode = 'shared' | 'shared_local_prices' | 'per_local';
 
 export interface Chain {
@@ -26,12 +26,12 @@ export const MENU_MODES: { value: MenuMode; title: string; description: string }
   { value: 'per_local', title: 'Menú propio en cada local', description: 'Cada local arma su propio menú, con sus propios platos y precios.' },
 ];
 
-export type UserRole = 'super_admin' | 'restaurant_admin';
+export type UserRole = 'super_admin' | 'branch_admin';
 
 export interface Profile {
   id: string;
   role: UserRole;
-  restaurant_id: string | null;
+  branch_id: string | null;
   chain_id?: string | null;
   full_name?: string;
 }
@@ -45,7 +45,7 @@ export const setGlobalRestaurant = (r: Restaurant) => {
 // Added missing PaymentConfig interface for payment gateway settings
 export interface PaymentConfig {
   id: string;
-  restaurant_id: string;
+  branch_id: string;
   token_cbu: string | null; // Para MP: access token, Para Transferencia: CBU
   key_alias: string | null; // Para MP: public key, Para Transferencia: alias
   user_account: string | null; // Para MP: user ID, Para Transferencia: "Banco|NroCuenta"
@@ -77,7 +77,7 @@ export interface NutritionalTable {
 
 export interface Category {
   id: string;
-  restaurant_id: string;
+  branch_id: string;
   name: string;
   description?: string | null;
   parent_id: string | null;
@@ -113,7 +113,7 @@ export interface VariantGroup {
 
 export interface MenuSectionHeader {
   id: string;
-  restaurant_id: string;
+  branch_id: string;
   category_id: string;
   subcategory_id: string | null;
   title: string;
@@ -122,7 +122,7 @@ export interface MenuSectionHeader {
 
 export interface MenuItem {
   id: string;
-  restaurant_id: string;
+  branch_id: string;
   category_id: string | null;
   subcategory_id: string | null;
   section_id?: string | null;
@@ -181,7 +181,7 @@ export interface OrderBatch {
 
 export interface Order {
   id: string;
-  restaurant_id: string;
+  branch_id: string;
   table_id: string;
   guest_name: string | null;
   total_amount: number;
@@ -201,7 +201,7 @@ export type NewMenuItem = Omit<MenuItem, 'id' | 'created_at' | 'customer_customi
 
 export interface Table {
   id: string;
-  restaurant_id: string;
+  branch_id: string;
   table_number: string;
   capacity: number;
   waiter_id: string | null;

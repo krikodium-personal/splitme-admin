@@ -112,14 +112,14 @@ const AiAnalysisPage: React.FC = () => {
       const { data: activeOrders } = await supabase
         .from('orders')
         .select('id, status, total_amount, created_at, guest_count, waiter_id')
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
 
       let archivedOrders: AiOrder[] = [];
-      const { data: archO, error: archOErr } = await supabase.rpc('admin_get_orders_archive', { p_restaurant_id: restaurantId });
+      const { data: archO, error: archOErr } = await supabase.rpc('admin_get_orders_archive', { p_branch_id: restaurantId });
       if (!archOErr) {
         archivedOrders = archO || [];
       } else if (isMissingRpc(archOErr)) {
-        const { data: archOFallback } = await supabase.from('orders_archive').select('id, status, total_amount, created_at, guest_count, waiter_id').eq('restaurant_id', restaurantId);
+        const { data: archOFallback } = await supabase.from('orders_archive').select('id, status, total_amount, created_at, guest_count, waiter_id').eq('branch_id', restaurantId);
         archivedOrders = archOFallback || [];
       }
 
@@ -136,7 +136,7 @@ const AiAnalysisPage: React.FC = () => {
           .in('order_id', allOrderIds);
 
         let archivedPay: AiPayment[] = [];
-        const { data: archP, error: archPErr } = await supabase.rpc('admin_get_payments_archive', { p_restaurant_id: restaurantId });
+        const { data: archP, error: archPErr } = await supabase.rpc('admin_get_payments_archive', { p_branch_id: restaurantId });
         if (!archPErr) {
           archivedPay = (archP || []).filter((p: any) => allOrderIds.includes(p.order_id));
         } else if (isMissingRpc(archPErr)) {
@@ -151,25 +151,25 @@ const AiAnalysisPage: React.FC = () => {
       const { data: activeReviews } = await supabase
         .from('reviews')
         .select('id, restaurant_rating, waiter_rating, comment, waiter_id, created_at')
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
       const { data: archivedReviews } = await supabase
         .from('reviews_archive')
         .select('id, restaurant_rating, waiter_rating, comment, waiter_id, created_at')
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
       setReviews([...(activeReviews || []), ...(archivedReviews || [])]);
 
       // Waiters
       const { data: waitersData } = await supabase
         .from('waiters')
         .select('id, nickname, full_name, profile_photo_url, average_rating, waiter_rating_count')
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
       setWaiters(waitersData || []);
 
       // Menu items
       const { data: menuData } = await supabase
         .from('menu_items')
         .select('id, name, average_rating, rating_count, times_ordered')
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
       setMenuItems(menuData || []);
 
     } catch (err) {

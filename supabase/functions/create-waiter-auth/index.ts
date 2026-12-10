@@ -29,13 +29,13 @@ Deno.serve(async (req) => {
     if (!waiter_id || !email) return json({ error: "waiter_id y email son requeridos" }, 400);
     if (!password || password.length < 6) return json({ error: "password es requerido (mín. 6 caracteres)" }, 400);
 
-    const { data: target } = await supabase.from("waiters").select("restaurant_id, user_id").eq("id", waiter_id).single();
-    const { data: profile } = await supabase.from("profiles").select("role, restaurant_id, chain_id").eq("id", caller.id).single();
+    const { data: target } = await supabase.from("waiters").select("branch_id, user_id").eq("id", waiter_id).single();
+    const { data: profile } = await supabase.from("profiles").select("role, branch_id, chain_id").eq("id", caller.id).single();
     let allowed = profile?.role === "super_admin";
-    if (!allowed && target?.restaurant_id && profile?.role === "restaurant_admin") {
-      if (profile.restaurant_id === target.restaurant_id) allowed = true;
+    if (!allowed && target?.branch_id && profile?.role === "branch_admin") {
+      if (profile.branch_id === target.branch_id) allowed = true;
       else if (profile.chain_id) {
-        const { data: rest } = await supabase.from("restaurants").select("chain_id").eq("id", target.restaurant_id).single();
+        const { data: rest } = await supabase.from("branches").select("chain_id").eq("id", target.branch_id).single();
         allowed = rest?.chain_id === profile.chain_id;
       }
     }

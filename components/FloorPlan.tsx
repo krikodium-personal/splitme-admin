@@ -3,7 +3,7 @@ import { Pencil, Check, X, RotateCw, Trash2, Loader2, Square, Circle, Plus, Minu
 import { supabase } from '../supabase';
 import { Table } from '../types';
 
-// Plano del salón: todo se guarda en restaurant_floor_plans.layout (jsonb), en unidades del lienzo.
+// Plano del salón: todo se guarda en branch_floor_plans.layout (jsonb), en unidades del lienzo.
 const W = 1000;
 const H = 640;
 const GRID = 10;
@@ -104,7 +104,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<Drag>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
-  useEffect(() => { (supabase as any).from('restaurants').select('logo_url').eq('id', restaurantId).maybeSingle().then(({ data }: any) => setLogoUrl(data?.logo_url ?? null)); }, [restaurantId]);
+  useEffect(() => { (supabase as any).from('branches').select('logo_url').eq('id', restaurantId).maybeSingle().then(({ data }: any) => setLogoUrl(data?.logo_url ?? null)); }, [restaurantId]);
   const [alerts, setAlerts] = useState<Set<string>>(new Set());
   const [detailTable, setDetailTable] = useState<string | null>(null);
   const [detail, setDetail] = useState<any[] | null>(null);
@@ -119,10 +119,10 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
   useEffect(() => {
     const marcar = (tableId?: string | null) => { if (tableId) setAlerts(prev => new Set(prev).add(tableId)); };
     const ch = supabase.channel('plan-pedidos-' + restaurantId)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders', filter: `restaurant_id=eq.${restaurantId}` }, (pl: any) => marcar(pl.new?.table_id))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders', filter: `branch_id=eq.${restaurantId}` }, (pl: any) => marcar(pl.new?.table_id))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'order_batches' }, async (pl: any) => {
         if (pl.new?.status === 'CREADO') return;
-        const { data } = await (supabase as any).from('orders').select('table_id').eq('id', pl.new.order_id).eq('restaurant_id', restaurantId).maybeSingle();
+        const { data } = await (supabase as any).from('orders').select('table_id').eq('id', pl.new.order_id).eq('branch_id', restaurantId).maybeSingle();
         marcar(data?.table_id);
       })
       .subscribe();
@@ -133,7 +133,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
   const cargarComensales = async () => {
     const { data } = await (supabase as any).from('orders')
       .select('table_id, order_guests(id), order_batches(status)')
-      .eq('restaurant_id', restaurantId).in('status', ['ABIERTO', 'SOLICITADO']);
+      .eq('branch_id', restaurantId).in('status', ['ABIERTO', 'SOLICITADO']);
     const m: Record<string, number> = {};
     (data || []).forEach((o: any) => { if (o.table_id) m[o.table_id] = (m[o.table_id] || 0) + (o.order_guests?.length || 0); });
     setComensales(m);
@@ -146,7 +146,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
     const ch = supabase.channel('plan-comensales-' + restaurantId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'order_guests' }, () => cargarComensales())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'order_batches' }, () => cargarComensales())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `restaurant_id=eq.${restaurantId}` }, () => cargarComensales())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `branch_id=eq.${restaurantId}` }, () => cargarComensales())
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [restaurantId]);
@@ -156,7 +156,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
     setDetailTable(tableId); setDetail(null); setDetailLoading(true);
     const { data } = await supabase.from('orders')
       .select('id, status, total_amount, order_batches(id, batch_number, status, created_at, order_items(id, status, quantity, unit_price, price, notes, guest_name, menu_items(name)))')
-      .eq('restaurant_id', restaurantId).eq('table_id', tableId).in('status', ['ABIERTO', 'SOLICITADO']);
+      .eq('branch_id', restaurantId).eq('table_id', tableId).in('status', ['ABIERTO', 'SOLICITADO']);
     setDetail((data as any[]) ?? []);
     setDetailLoading(false);
   };
@@ -164,7 +164,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
   useEffect(() => {
     let alive = true;
     (async () => {
-      const { data, error: e } = await (supabase as any).from('restaurant_floor_plans').select('layout').eq('restaurant_id', restaurantId).maybeSingle();
+      const { data, error: e } = await (supabase as any).from('branch_floor_plans').select('layout').eq('branch_id', restaurantId).maybeSingle();
       if (!alive) return;
       if (e) setError('No se pudo cargar el plano.');
       const l = data?.layout as Partial<Layout> | undefined;
@@ -236,7 +236,7 @@ const FloorPlan: React.FC<Props> = ({ restaurantId, tables, waiterName, restaura
 
   const save = async () => {
     setSaving(true); setError(null);
-    const { error: e } = await (supabase as any).from('restaurant_floor_plans').upsert({ restaurant_id: restaurantId, layout, updated_at: new Date().toISOString() });
+    const { error: e } = await (supabase as any).from('branch_floor_plans').upsert({ branch_id: restaurantId, layout, updated_at: new Date().toISOString() });
     setSaving(false);
     if (e) { setError('No se pudo guardar el plano. Inténtalo de nuevo.'); return; }
     setSaved(layout); setEditing(false); setSelItem(null); setSelTable(null);
@@ -510,9 +510,9 @@ export const FloorPlanLive: React.FC<{ restaurantId: string; restaurantName?: st
   const cargar = async () => {
     const db = supabase as any;
     const [{ data: ts }, { data: ords }, { data: ws }] = await Promise.all([
-      db.from('tables').select('*').eq('restaurant_id', restaurantId),
-      db.from('orders').select('table_id').eq('restaurant_id', restaurantId).in('status', ['ABIERTO', 'SOLICITADO']),
-      db.from('waiters').select('id, nickname').eq('restaurant_id', restaurantId),
+      db.from('tables').select('*').eq('branch_id', restaurantId),
+      db.from('orders').select('table_id').eq('branch_id', restaurantId).in('status', ['ABIERTO', 'SOLICITADO']),
+      db.from('waiters').select('id, nickname').eq('branch_id', restaurantId),
     ]);
     const ocupadas = new Set((ords || []).map((o: any) => o.table_id));
     setTables((ts || []).map((t: any) => ({ ...t, status: ocupadas.has(t.id) ? 'Ocupada' : 'Libre' })));
@@ -522,8 +522,8 @@ export const FloorPlanLive: React.FC<{ restaurantId: string; restaurantName?: st
   useEffect(() => {
     cargar();
     const ch = supabase.channel('plan-live-' + restaurantId)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `restaurant_id=eq.${restaurantId}` }, () => cargar())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tables', filter: `restaurant_id=eq.${restaurantId}` }, () => cargar())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `branch_id=eq.${restaurantId}` }, () => cargar())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tables', filter: `branch_id=eq.${restaurantId}` }, () => cargar())
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [restaurantId]);

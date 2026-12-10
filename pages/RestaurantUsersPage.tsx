@@ -10,7 +10,7 @@ import { Restaurant } from '../types';
 interface RestaurantUser {
   id: string;
   role: string;
-  restaurant_id: string | null;
+  branch_id: string | null;
   full_name?: string | null;
 }
 
@@ -61,7 +61,7 @@ const RestaurantUsersPage: React.FC = () => {
         setEditingUserDetails({
           email: resp.email || '',
           full_name: resp.full_name ?? null,
-          role: resp.role || 'restaurant_admin',
+          role: resp.role || 'branch_admin',
         });
       } catch (err: any) {
         setFormError(err?.message || 'Error al cargar datos.');
@@ -75,7 +75,7 @@ const RestaurantUsersPage: React.FC = () => {
 
   const fetchRestaurant = async () => {
     const { data } = await supabase
-      .from('restaurants')
+      .from('branches')
       .select('*')
       .eq('id', id)
       .single();
@@ -89,8 +89,8 @@ const RestaurantUsersPage: React.FC = () => {
     try {
       const { data, error: fetchError } = await supabase
         .from('profiles')
-        .select('id, role, restaurant_id, full_name')
-        .eq('restaurant_id', id)
+        .select('id, role, branch_id, full_name')
+        .eq('branch_id', id)
         .order('full_name');
 
       if (fetchError) throw fetchError;
@@ -131,7 +131,7 @@ const RestaurantUsersPage: React.FC = () => {
           'Authorization': `Bearer ${session.access_token}`,
           'apikey': SUPABASE_ANON_KEY,
         },
-        body: JSON.stringify({ email, password, full_name: full_name || null, restaurant_id: id }),
+        body: JSON.stringify({ email, password, full_name: full_name || null, branch_id: id }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -266,7 +266,7 @@ const RestaurantUsersPage: React.FC = () => {
                 <User size={24} />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="font-black text-gray-900 truncate">{user.full_name || `Usuario ${user.role === 'restaurant_admin' ? 'Administrador' : user.role}`}</p>
+                <p className="font-black text-gray-900 truncate">{user.full_name || `Usuario ${user.role === 'branch_admin' ? 'Administrador' : user.role}`}</p>
                 <p className="text-xs text-gray-400 mt-0.5">
                   <span className="text-gray-500 font-medium">ID de usuario: </span>
                   <span className="font-mono break-all">{user.id}</span>
@@ -275,7 +275,7 @@ const RestaurantUsersPage: React.FC = () => {
               <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest shrink-0 ${
                 user.role === 'super_admin' ? 'bg-purple-100 text-purple-700' : 'bg-indigo-100 text-indigo-700'
               }`}>
-                {user.role === 'restaurant_admin' ? 'Administrador' : user.role}
+                {user.role === 'branch_admin' ? 'Administrador' : user.role}
               </span>
               <button
                 onClick={() => { setEditingUser(user); setFormError(null); }}
@@ -353,7 +353,7 @@ const RestaurantUsersPage: React.FC = () => {
                 <div>
                   <label className="block text-xs font-black text-gray-500 uppercase mb-1">Rol</label>
                   <select name="edit_role" className="w-full p-3 border border-gray-200 rounded-xl font-medium" defaultValue={editingUserDetails?.role ?? editingUser.role}>
-                    <option value="restaurant_admin">Administrador</option>
+                    <option value="branch_admin">Administrador</option>
                     <option value="super_admin">Super Admin</option>
                   </select>
                 </div>
@@ -374,7 +374,7 @@ const RestaurantUsersPage: React.FC = () => {
         <div>
           <p className="font-bold text-indigo-900 text-sm">Cómo agregar usuarios</p>
           <p className="text-sm text-indigo-700/80 mt-1">
-            Los usuarios con rol <strong>restaurant_admin</strong> administran el restaurante. Puedes crear nuevos administradores con el botón arriba o compartir el código de acceso del restaurante.
+            Los usuarios con rol <strong>branch_admin</strong> administran el restaurante. Puedes crear nuevos administradores con el botón arriba o compartir el código de acceso del restaurante.
           </p>
         </div>
       </div>

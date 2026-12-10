@@ -44,13 +44,13 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true }) =
     const from = new Date(Date.now() - days * 86400000).toISOString();
     (supabase as any).rpc('chain_sales_summary', { p_chain: chainId, p_from: from }).then(({ data }: any) => {
       const m: Record<string, { closed: number; sales: number; open: number }> = {};
-      (data || []).forEach((r: any) => { m[r.restaurant_id] = { closed: Number(r.closed_orders), sales: Number(r.sales), open: Number(r.open_orders) }; });
+      (data || []).forEach((r: any) => { m[r.branch_id] = { closed: Number(r.closed_orders), sales: Number(r.sales), open: Number(r.open_orders) }; });
       setSummary(m);
     });
   }, [chainId, period]);
   const loadAdmins = async () => {
     if (!isSuper || !chainId) return;
-    const { data } = await (supabase as any).from('profiles').select('id, full_name').eq('chain_id', chainId).is('restaurant_id', null).order('full_name');
+    const { data } = await (supabase as any).from('profiles').select('id, full_name').eq('chain_id', chainId).is('branch_id', null).order('full_name');
     setAdmins(data || []);
   };
   useEffect(() => { loadAdmins(); }, [chainId, isSuper]);
@@ -69,14 +69,14 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true }) =
       const res = await fetch(`${SUPABASE_URL}/functions/v1/create-admin-user`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY },
-        body: JSON.stringify({ email, password, full_name: full_name || null, restaurant_id: locales[0].id }),
+        body: JSON.stringify({ email, password, full_name: full_name || null, branch_id: locales[0].id }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data?.error) { setAdminError(data?.error || `Error ${res.status}`); return; }
       // El usuario se crea ligado a un local; se pasa a nivel restaurante (ve todos sus locales)
       const uid = data?.user?.id || data?.user_id || data?.id;
-      const q = (supabase as any).from('profiles').update({ restaurant_id: null, chain_id: chain!.id });
-      const { error } = uid ? await q.eq('id', uid) : await q.eq('full_name', full_name).eq('restaurant_id', locales[0].id);
+      const q = (supabase as any).from('profiles').update({ branch_id: null, chain_id: chain!.id });
+      const { error } = uid ? await q.eq('id', uid) : await q.eq('full_name', full_name).eq('branch_id', locales[0].id);
       if (error) { setAdminError(`El usuario se creó, pero no se pudo pasar a nivel restaurante: ${error.message}`); return; }
       setShowAdminForm(false);
       loadAdmins();
@@ -91,8 +91,8 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true }) =
     const db = supabase as any;
     if (toDelete.kind === 'local') {
       const [a, b] = await Promise.all([
-        db.from('orders').select('id', { count: 'exact', head: true }).eq('restaurant_id', toDelete.id),
-        db.from('orders_archive').select('id', { count: 'exact', head: true }).eq('restaurant_id', toDelete.id),
+        db.from('orders').select('id', { count: 'exact', head: true }).eq('branch_id', toDelete.id),
+        db.from('orders_archive').select('id', { count: 'exact', head: true }).eq('branch_id', toDelete.id),
       ]);
       if ((a.count || 0) + (b.count || 0) > 0) {
         setDeleting(false);
@@ -100,7 +100,7 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true }) =
         return;
       }
     }
-    const { data: removed, error } = await db.from(toDelete.kind === 'local' ? 'restaurants' : 'chains').delete().eq('id', toDelete.id).select('id');
+    const { data: removed, error } = await db.from(toDelete.kind === 'local' ? 'branches' : 'chains').delete().eq('id', toDelete.id).select('id');
     setDeleting(false);
     if (error) {
       setDeleteError((error.code === '23503' || /foreign key/i.test(error.message || '')) ? 'Tiene usuarios u otros datos asociados que hay que quitar antes de borrarlo.' : (error.message || 'No se pudo borrar.'));
@@ -116,7 +116,7 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true }) =
     // El cliente tipado de Supabase aún no conoce la tabla chains
     const [c, l]: any[] = await Promise.all([
       supabase.from('chains').select('id, name, logo_url, menu_mode').eq('id', chainId).single(),
-      supabase.from('restaurants').select('*').eq('chain_id', chainId).order('name'),
+      supabase.from('branches').select('*').eq('chain_id', chainId).order('name'),
     ]);
     if (c.data) {
       setChain(c.data as Chain);

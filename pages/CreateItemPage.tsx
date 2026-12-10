@@ -63,7 +63,7 @@ const CreateItemPage: React.FC = () => {
   const [sectionHeaders, setSectionHeaders] = useState<MenuSectionHeader[]>([]);
 
   const [formData, setFormData] = useState<NewMenuItem & { average_rating?: number }>({
-    restaurant_id: CURRENT_RESTAURANT?.id || '',
+    branch_id: CURRENT_RESTAURANT?.id || '',
     category_id: '',
     subcategory_id: null,
     section_id: null,
@@ -188,7 +188,7 @@ const CreateItemPage: React.FC = () => {
 
       if (data) {
         setFormData({
-          restaurant_id: data.restaurant_id,
+          branch_id: data.branch_id,
           category_id: data.category_id || '',
           subcategory_id: data.subcategory_id || null,
           section_id: data.section_id ?? null,

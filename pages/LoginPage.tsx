@@ -40,7 +40,7 @@ const LoginPage: React.FC = () => {
       // 2. Obtener el perfil usando el UID (id) del usuario autenticado
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
-        .select('role, restaurant_id')
+        .select('role, branch_id')
         .eq('id', authData.user.id)
         .maybeSingle();
 
@@ -60,11 +60,11 @@ const LoginPage: React.FC = () => {
       // 4. Redirección basada en el rol del perfil
       if (profile.role === 'super_admin') {
         navigate('/super-admin');
-      } else if (profile.role === 'restaurant_admin') {
-        if (!profile.restaurant_id && profile.chain_id) {
+      } else if (profile.role === 'branch_admin') {
+        if (!profile.branch_id && profile.chain_id) {
           // Administrador a nivel restaurante: entra al panel de su restaurante
           navigate(`/super-admin/chain/${profile.chain_id}`);
-        } else if (!profile.restaurant_id) {
+        } else if (!profile.branch_id) {
           setError("Acceso denegado: Administrador de restaurante sin local asignado.");
           await supabase.auth.signOut();
         } else {

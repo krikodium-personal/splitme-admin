@@ -1054,7 +1054,7 @@ const OrdersPage: React.FC = () => {
         event: 'INSERT', 
         schema: 'public', 
         table: 'orders',
-        filter: CURRENT_RESTAURANT?.id ? `restaurant_id=eq.${CURRENT_RESTAURANT.id}` : undefined
+        filter: CURRENT_RESTAURANT?.id ? `branch_id=eq.${CURRENT_RESTAURANT.id}` : undefined
       }, (payload) => {
         if (!showClosedOrders) {
           setExpandedOrderId(payload.new.id);
@@ -1088,7 +1088,7 @@ const OrdersPage: React.FC = () => {
         event: 'UPDATE', 
         schema: 'public', 
         table: 'orders',
-        filter: CURRENT_RESTAURANT?.id ? `restaurant_id=eq.${CURRENT_RESTAURANT.id}` : undefined
+        filter: CURRENT_RESTAURANT?.id ? `branch_id=eq.${CURRENT_RESTAURANT.id}` : undefined
       }, () => {
         refreshOpenOrders();
       })
@@ -1162,7 +1162,7 @@ const OrdersPage: React.FC = () => {
         }
 
         const { data: rpcData, error: rpcError } = await supabase.rpc(rpcName, {
-          p_restaurant_id: CURRENT_RESTAURANT.id
+          p_branch_id: CURRENT_RESTAURANT.id
         });
 
         if (!rpcError) {
@@ -1176,7 +1176,7 @@ const OrdersPage: React.FC = () => {
         const { data, error } = await supabase
           .from(tableName)
           .select('*')
-          .eq('restaurant_id', CURRENT_RESTAURANT.id);
+          .eq('branch_id', CURRENT_RESTAURANT.id);
 
         if (error) throw error;
         return data || [];
@@ -1193,7 +1193,7 @@ const OrdersPage: React.FC = () => {
         const { data: activeOrders, error: activeOrdersError } = await supabase
           .from('orders')
           .select('*')
-          .eq('restaurant_id', CURRENT_RESTAURANT.id)
+          .eq('branch_id', CURRENT_RESTAURANT.id)
           .or('status.eq.ABIERTO,status.eq.SOLICITADO,status.eq.Pagado,status.eq.CERRADO');
 
         if (activeOrdersError) throw activeOrdersError;
@@ -1242,7 +1242,7 @@ const OrdersPage: React.FC = () => {
           archivedBatchesRpc = myArchivedBatches || [];
         } else if (isMissingRpcError(myArchivedBatchesError)) {
           const fallback = await supabase.rpc('admin_get_order_batches_archive', {
-            p_restaurant_id: CURRENT_RESTAURANT.id
+            p_branch_id: CURRENT_RESTAURANT.id
           });
           archivedBatchesRpc = fallback.data || null;
           archivedBatchesRpcError = fallback.error;
@@ -1291,7 +1291,7 @@ const OrdersPage: React.FC = () => {
             archivedItemsRpc = myArchivedItems || [];
           } else if (isMissingRpcError(myArchivedItemsError)) {
             const fallback = await supabase.rpc('admin_get_order_items_archive', {
-              p_restaurant_id: CURRENT_RESTAURANT.id
+              p_branch_id: CURRENT_RESTAURANT.id
             });
             archivedItemsRpc = fallback.data || null;
             archivedItemsRpcError = fallback.error;
@@ -1388,7 +1388,7 @@ const OrdersPage: React.FC = () => {
           archivedGuestsRpc = myArchivedGuests || [];
         } else if (isMissingRpcError(myArchivedGuestsError)) {
           const fallback = await supabase.rpc('admin_get_order_guests_archive', {
-            p_restaurant_id: CURRENT_RESTAURANT.id
+            p_branch_id: CURRENT_RESTAURANT.id
           });
           archivedGuestsRpc = fallback.data || null;
           archivedGuestsRpcError = fallback.error;
@@ -1431,7 +1431,7 @@ const OrdersPage: React.FC = () => {
           archivedPaymentsRpc = myArchivedPayments || [];
         } else if (isMissingRpcError(myArchivedPaymentsError)) {
           const fallback = await supabase.rpc('admin_get_payments_archive', {
-            p_restaurant_id: CURRENT_RESTAURANT.id
+            p_branch_id: CURRENT_RESTAURANT.id
           });
           archivedPaymentsRpc = fallback.data || null;
           archivedPaymentsRpcError = fallback.error;
@@ -1605,7 +1605,7 @@ const OrdersPage: React.FC = () => {
       // Datos del producto para armar los mensajes y registrar el motivo
       const { data: item } = await (supabase as any)
         .from('order_items')
-        .select('id, order_id, batch_id, menu_item_id, quantity, unit_price, guest_id, guest_name, menu_items(name), orders(restaurant_id, table_id, tables(table_number))')
+        .select('id, order_id, batch_id, menu_item_id, quantity, unit_price, guest_id, guest_name, menu_items(name), orders(branch_id, table_id, tables(table_number))')
         .eq('id', orderItemId)
         .maybeSingle();
 
@@ -1630,7 +1630,7 @@ const OrdersPage: React.FC = () => {
         const { error: remErr } = await (supabase as any).from('order_item_removals').insert({
           order_id: item.order_id,
           order_item_id: orderItemId,
-          restaurant_id: ord?.restaurant_id ?? null,
+          branch_id: ord?.branch_id ?? null,
           table_number: mesa,
           batch_id: item.batch_id ?? null,
           menu_item_id: item.menu_item_id ?? null,
@@ -1955,7 +1955,7 @@ const OrdersPage: React.FC = () => {
       // Intentar usar función RPC primero (si existe), si no, usar update directo
       const { data: rpcResult, error: rpcError } = await supabase.rpc('close_order', {
         order_id: order.id,
-        restaurant_id_param: CURRENT_RESTAURANT?.id || ''
+        branch_id_param: CURRENT_RESTAURANT?.id || ''
       });
 
       if (!rpcError && rpcResult && !rpcResult.error) {
@@ -1968,7 +1968,7 @@ const OrdersPage: React.FC = () => {
           .from('orders')
           .update({ status: 'Pagado' })
           .eq('id', order.id)
-          .eq('restaurant_id', CURRENT_RESTAURANT?.id || '')
+          .eq('branch_id', CURRENT_RESTAURANT?.id || '')
           .select('id, status');
 
         if (orderError) {
@@ -1991,9 +1991,9 @@ const OrdersPage: React.FC = () => {
       // Verificar que la actualización se guardó correctamente
       const { data: verifyOrder, error: verifyError } = await supabase
         .from('orders')
-        .select('id, status, restaurant_id')
+        .select('id, status, branch_id')
         .eq('id', order.id)
-        .eq('restaurant_id', CURRENT_RESTAURANT?.id || '')
+        .eq('branch_id', CURRENT_RESTAURANT?.id || '')
       // Nota: No usamos .single() porque puede fallar si RLS bloquea el update
         ;
 
@@ -2023,7 +2023,7 @@ const OrdersPage: React.FC = () => {
           .from('tables')
           .update({ status: 'Libre' })
           .eq('id', order.table_id)
-          .eq('restaurant_id', CURRENT_RESTAURANT?.id || '')
+          .eq('branch_id', CURRENT_RESTAURANT?.id || '')
           .select('id, status');
 
         if (tableError) {
@@ -2047,13 +2047,13 @@ const OrdersPage: React.FC = () => {
       // IMPORTANTE: Esto se hace DESPUÉS de que el trigger actualice el dashboard
       console.log('📦 PASO 3: Archivando orden y datos relacionados...', {
         order_id: order.id,
-        restaurant_id: CURRENT_RESTAURANT?.id
+        branch_id: CURRENT_RESTAURANT?.id
       });
 
       try {
         const { data: archiveResult, error: archiveError } = await supabase.rpc('archive_order', {
           order_id: order.id,
-          restaurant_id_param: CURRENT_RESTAURANT?.id || ''
+          branch_id_param: CURRENT_RESTAURANT?.id || ''
         });
 
         console.log('📦 Resultado del archivado:', { archiveResult, archiveError });
@@ -2167,7 +2167,7 @@ const OrdersPage: React.FC = () => {
       // Usar la nueva función RPC para cerrar la orden
       const { data: rpcResult, error: rpcError } = await supabase.rpc('close_order_as_cerrado', {
         order_id: order.id,
-        restaurant_id_param: CURRENT_RESTAURANT.id
+        branch_id_param: CURRENT_RESTAURANT.id
       });
 
       if (rpcError) {
@@ -2211,7 +2211,7 @@ const OrdersPage: React.FC = () => {
           .from('tables')
           .update({ status: 'Libre' })
           .eq('id', order.table_id)
-          .eq('restaurant_id', CURRENT_RESTAURANT.id);
+          .eq('branch_id', CURRENT_RESTAURANT.id);
         if (tableError) {
           console.warn('⚠️ No se pudo actualizar estado de la mesa:', tableError);
         } else {
@@ -2244,7 +2244,7 @@ const OrdersPage: React.FC = () => {
 
       // Usar la función RPC para archivar todas las órdenes con status CERRADO
       const { data: archiveResult, error: archiveError } = await supabase.rpc('archive_closed_orders', {
-        p_restaurant_id: CURRENT_RESTAURANT.id
+        p_branch_id: CURRENT_RESTAURANT.id
       });
 
       if (archiveError) {

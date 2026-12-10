@@ -10,7 +10,7 @@ import { CURRENT_RESTAURANT, Table } from '../types';
 
 interface Waiter {
   id: string;
-  restaurant_id: string;
+  branch_id: string;
   full_name: string;
   nickname: string;
   profile_photo_url: string;
@@ -80,7 +80,7 @@ const WaitersPage: React.FC = () => {
     const loadTipConfig = async () => {
       if (!isSupabaseConfigured || !CURRENT_RESTAURANT?.id) return;
       const { data } = await supabase
-        .from('restaurants')
+        .from('branches')
         .select('tip_mode, tip_pool_alias')
         .eq('id', CURRENT_RESTAURANT.id)
         .maybeSingle();
@@ -104,7 +104,7 @@ const WaitersPage: React.FC = () => {
     setSavingTips(true);
     setTipsMessage(null);
     const { data, error } = await supabase
-      .from('restaurants')
+      .from('branches')
       .update({ tip_mode: tipMode, tip_pool_alias: alias || null })
       .eq('id', CURRENT_RESTAURANT.id)
       .select('id');
@@ -135,7 +135,7 @@ const WaitersPage: React.FC = () => {
       const { data: waitersData, error: waitersError } = await supabase
         .from('waiters')
         .select('*')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id)
+        .eq('branch_id', CURRENT_RESTAURANT.id)
         .order('created_at', { ascending: false });
       
       if (waitersError) throw waitersError;
@@ -144,7 +144,7 @@ const WaitersPage: React.FC = () => {
       const { data: tablesData, error: tablesError } = await supabase
         .from('tables')
         .select('*')
-        .eq('restaurant_id', CURRENT_RESTAURANT.id);
+        .eq('branch_id', CURRENT_RESTAURANT.id);
       
       if (tablesError) throw tablesError;
       setTables(tablesData || []);
@@ -275,7 +275,7 @@ const WaitersPage: React.FC = () => {
       const emailValue = formData.email?.trim() || null;
       const passwordValue = formData.password?.trim() || null;
       const waiterPayload = {
-        restaurant_id: CURRENT_RESTAURANT.id,
+        branch_id: CURRENT_RESTAURANT.id,
         full_name: formData.full_name,
         nickname: formData.nickname,
         profile_photo_url: photoUrl,

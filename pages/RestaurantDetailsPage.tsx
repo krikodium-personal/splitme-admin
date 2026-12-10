@@ -39,7 +39,7 @@ const RestaurantDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true
 
   const fetchRestaurant = async () => {
     const { data, error } = await supabase
-      .from('restaurants')
+      .from('branches')
       .select('*')
       .eq('id', id)
       .single();
@@ -77,7 +77,7 @@ const RestaurantDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true
       const { count: dishCount } = await supabase
         .from('menu_items')
         .select('*', { count: 'exact', head: true })
-        .eq('restaurant_id', id);
+        .eq('branch_id', id);
 
       // 2. Ventas Históricas (desde tabla agregada para performance)
       // Intentar usar tabla agregada primero, fallback a eventos si no existe
@@ -90,7 +90,7 @@ const RestaurantDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true
         const { data: histSummary } = await supabase
           .from('dashboard_daily_summary')
           .select('total_sales, total_orders')
-          .eq('restaurant_id', id);
+          .eq('branch_id', id);
         
         if (histSummary && histSummary.length > 0) {
           // Usar tabla agregada
@@ -113,7 +113,7 @@ const RestaurantDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true
           let rangeQuery = supabase
             .from('dashboard_daily_summary')
             .select('total_sales, total_orders')
-            .eq('restaurant_id', id);
+            .eq('branch_id', id);
           
           if (timeRange !== 'historical') {
             rangeQuery = rangeQuery.gte('summary_date', startDate.toISOString().split('T')[0]);
@@ -130,7 +130,7 @@ const RestaurantDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true
           const { data: histData } = await supabase
             .from('dashboard_order_events')
             .select('total_amount')
-            .eq('restaurant_id', id);
+            .eq('branch_id', id);
           
           historicalTotal = histData?.reduce((acc, curr) => acc + (curr.total_amount || 0), 0) || 0;
 
@@ -138,7 +138,7 @@ const RestaurantDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true
           let query = supabase
             .from('dashboard_order_events')
             .select('total_amount, closed_at')
-            .eq('restaurant_id', id);
+            .eq('branch_id', id);
           
           if (timeRange === 'weekly') {
             const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -162,7 +162,7 @@ const RestaurantDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true
         const { data: histData } = await supabase
           .from('dashboard_order_events')
           .select('total_amount')
-          .eq('restaurant_id', id);
+          .eq('branch_id', id);
         
         historicalTotal = histData?.reduce((acc, curr) => acc + (curr.total_amount || 0), 0) || 0;
       }
@@ -208,7 +208,7 @@ const RestaurantDetailsPage: React.FC<{ isSuper?: boolean }> = ({ isSuper = true
       }
 
       const { error } = await supabase
-        .from('restaurants')
+        .from('branches')
         .update({ name: editName, address: editAddress, logo_url: finalLogoUrl })
         .eq('id', id);
 

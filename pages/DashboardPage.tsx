@@ -54,10 +54,10 @@ const DashboardPage: React.FC = () => {
 
     const channel = supabase
       .channel('dashboard-occupancy')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders', filter: `restaurant_id=eq.${restaurantId}` }, () => {
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders', filter: `branch_id=eq.${restaurantId}` }, () => {
         fetchTableOccupancy();
       })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders', filter: `restaurant_id=eq.${restaurantId}` }, () => {
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders', filter: `branch_id=eq.${restaurantId}` }, () => {
         fetchTableOccupancy();
       })
       .subscribe();
@@ -136,7 +136,7 @@ const DashboardPage: React.FC = () => {
     if (!isMissingRpcError(myRpcError)) throw myRpcError;
 
     const { data: rpcData, error: rpcError } = await supabase.rpc('admin_get_orders_archive', {
-      p_restaurant_id: restaurantId
+      p_branch_id: restaurantId
     });
     if (!rpcError) return rpcData || [];
     if (!isMissingRpcError(rpcError)) throw rpcError;
@@ -144,7 +144,7 @@ const DashboardPage: React.FC = () => {
     const { data, error } = await supabase
       .from('orders_archive')
       .select('*')
-      .eq('restaurant_id', restaurantId);
+      .eq('branch_id', restaurantId);
     if (error) throw error;
     return data || [];
   };
@@ -157,7 +157,7 @@ const DashboardPage: React.FC = () => {
     if (!isMissingRpcError(myRpcError)) throw myRpcError;
 
     const { data: rpcData, error: rpcError } = await supabase.rpc('admin_get_payments_archive', {
-      p_restaurant_id: restaurantId
+      p_branch_id: restaurantId
     });
     if (!rpcError) return (rpcData || []).filter((payment: any) => orderIds.includes(payment.order_id));
     if (!isMissingRpcError(rpcError)) throw rpcError;
@@ -178,7 +178,7 @@ const DashboardPage: React.FC = () => {
     if (!isMissingRpcError(myRpcError)) throw myRpcError;
 
     const { data: rpcData, error: rpcError } = await supabase.rpc('admin_get_order_batches_archive', {
-      p_restaurant_id: restaurantId
+      p_branch_id: restaurantId
     });
     if (!rpcError) return (rpcData || []).filter((batch: any) => orderIds.includes(batch.order_id));
     if (!isMissingRpcError(rpcError)) throw rpcError;
@@ -199,7 +199,7 @@ const DashboardPage: React.FC = () => {
     if (!isMissingRpcError(myRpcError)) throw myRpcError;
 
     const { data: rpcData, error: rpcError } = await supabase.rpc('admin_get_order_items_archive', {
-      p_restaurant_id: restaurantId
+      p_branch_id: restaurantId
     });
     if (!rpcError) return (rpcData || []).filter((item: any) => batchIds.includes(item.batch_id));
     if (!isMissingRpcError(rpcError)) throw rpcError;
@@ -220,7 +220,7 @@ const DashboardPage: React.FC = () => {
       const { data: activeOrders, error: activeOrdersError } = await supabase
         .from('orders')
         .select('created_at')
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
 
       if (activeOrdersError) throw activeOrdersError;
 
@@ -284,14 +284,14 @@ const DashboardPage: React.FC = () => {
       const { count: dishCount } = await supabase
         .from('menu_items')
         .select('*', { count: 'exact', head: true })
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
 
       const { start, end } = getPeriodRange();
 
       const { data: activeOrdersData, error: activeOrdersError } = await supabase
         .from('orders')
         .select('id, status, total_amount, created_at')
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
 
       if (activeOrdersError) {
         throw activeOrdersError;
@@ -371,7 +371,7 @@ const DashboardPage: React.FC = () => {
       let ordersQuery = supabase
         .from('orders')
         .select('id, created_at')
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
 
       ordersQuery = ordersQuery
         .gte('created_at', start.toISOString())
@@ -457,7 +457,7 @@ const DashboardPage: React.FC = () => {
         .from('menu_items')
         .select('id, name')
         .in('id', topItemIds)
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
 
       // Crear el array final con nombres y cantidades
       const popularDishesData = topItemIds
@@ -496,7 +496,7 @@ const DashboardPage: React.FC = () => {
       let ordersQuery = supabase
         .from('orders')
         .select('id')
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
 
       ordersQuery = ordersQuery
         .gte('created_at', start.toISOString())
@@ -586,14 +586,14 @@ const DashboardPage: React.FC = () => {
       const { data: tablesData, error: tablesError } = await supabase
         .from('tables')
         .select('id, table_number')
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
 
       if (tablesError) throw tablesError;
 
       const { data: openOrders, error: ordersError } = await supabase
         .from('orders')
         .select('table_id')
-        .eq('restaurant_id', restaurantId)
+        .eq('branch_id', restaurantId)
         .in('status', ['ABIERTO', 'SOLICITADO']);
 
       if (ordersError) {

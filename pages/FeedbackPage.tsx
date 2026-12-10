@@ -20,7 +20,7 @@ interface Review {
 }
 
 interface RankedItem {
-  restaurant_id: string;
+  branch_id: string;
   plato_nombre: string;
   promedio: number;
   total_votos: number;
@@ -78,7 +78,7 @@ const FeedbackPage: React.FC = () => {
       const { data: reviewData } = await supabase
         .from('reviews')
         .select('*, waiters(nickname, profile_photo_url)')
-        .eq('restaurant_id', restaurantId)
+        .eq('branch_id', restaurantId)
         .order('created_at', { ascending: false })
         .limit(20);
       
@@ -89,13 +89,13 @@ const FeedbackPage: React.FC = () => {
       const waitersWithCountResult = await supabase
         .from('waiters')
         .select('id, nickname, full_name, profile_photo_url, average_rating, waiter_rating_count')
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
 
       if (waitersWithCountResult.error) {
         const waitersFallbackResult = await supabase
           .from('waiters')
           .select('id, nickname, full_name, profile_photo_url, average_rating')
-          .eq('restaurant_id', restaurantId);
+          .eq('branch_id', restaurantId);
 
         waitersBase = waitersFallbackResult.data;
       } else {
@@ -105,12 +105,12 @@ const FeedbackPage: React.FC = () => {
       const { data: activeWaiterReviews } = await supabase
         .from('reviews')
         .select('waiter_id, waiter_rating')
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
 
       const { data: archivedWaiterReviews } = await supabase
         .from('reviews_archive')
         .select('waiter_id, waiter_rating')
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
 
       if (waitersBase) {
         const waiterReviews = [
@@ -145,7 +145,7 @@ const FeedbackPage: React.FC = () => {
       const { data: allReviews } = await supabase
         .from('reviews')
         .select('restaurant_rating')
-        .eq('restaurant_id', restaurantId);
+        .eq('branch_id', restaurantId);
 
       if (allReviews && allReviews.length > 0) {
         const totalRest = allReviews.reduce((acc, r) => acc + r.restaurant_rating, 0);
@@ -158,8 +158,8 @@ const FeedbackPage: React.FC = () => {
       // 4. Ranking de platos desde la vista consolidada de la base.
       const { data: dishData, error: dishError } = await supabase
         .from('platos_rating_summary')
-        .select('restaurant_id, plato_nombre, promedio, total_votos')
-        .eq('restaurant_id', restaurantId);
+        .select('branch_id, plato_nombre, promedio, total_votos')
+        .eq('branch_id', restaurantId);
 
       if (dishError) {
         console.error('Error al cargar platos_rating_summary:', dishError);
@@ -349,7 +349,7 @@ const FeedbackPage: React.FC = () => {
               const styles = getDishRatingStyles(Number(item.promedio) || 0);
 
               return (
-                <div key={`${item.restaurant_id}-${item.plato_nombre}`} className={`flex items-center justify-between p-4 rounded-2xl hover:shadow-md transition-shadow ${styles.cardClass}`}>
+                <div key={`${item.branch_id}-${item.plato_nombre}`} className={`flex items-center justify-between p-4 rounded-2xl hover:shadow-md transition-shadow ${styles.cardClass}`}>
                   <div className="flex-1">
                     <p className="text-xs font-black text-gray-900 line-clamp-1">{item.plato_nombre}</p>
                     <div className="flex items-center gap-2 mt-1">

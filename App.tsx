@@ -89,7 +89,7 @@ const writeManagedId = (id: string) => { try { sessionStorage.setItem(MANAGED_KE
 const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, restaurant: Restaurant | null }> = ({ children, profile, restaurant: ownRestaurant }) => {
   const location = useLocation();
   // Administrador a nivel restaurante: ve todos los locales de su restaurante, pero no el panel global
-  const isChainAdmin = profile?.role === 'restaurant_admin' && !!profile.chain_id && !profile.restaurant_id;
+  const isChainAdmin = profile?.role === 'branch_admin' && !!profile.chain_id && !profile.branch_id;
   const isSuper = profile?.role === 'super_admin' || isChainAdmin;
   const restaurantIdFromPath = location.pathname.match(/^\/super-admin\/restaurant\/([^/]+)/)?.[1];
   // El super admin ve las pantallas del restaurante fuera de /super-admin (rutas /orders, /menu, ...)
@@ -137,7 +137,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
 
   useEffect(() => {
     if (managedId) {
-      supabase.from('restaurants').select('*, chains(name, menu_mode)').eq('id', managedId).single()
+      supabase.from('branches').select('*, chains(name, menu_mode)').eq('id', managedId).single()
         .then(({ data }) => {
           if (data) setGlobalRestaurant(data as unknown as Restaurant);
           setSelectedRestaurant(data || null);
@@ -191,7 +191,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
           event: 'INSERT',
           schema: 'public',
           table: 'payments',
-          filter: `restaurant_id=eq.${restaurant.id}`
+          filter: `branch_id=eq.${restaurant.id}`
         }, (payload) => {
           const newPayment = payload.new;
           
@@ -265,14 +265,14 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
           if (newBatch.order_id) {
             const { data: order, error } = await supabase
               .from('orders')
-              .select('restaurant_id')
+              .select('branch_id')
               .eq('id', newBatch.order_id)
               .single();
             
-            console.log('📋 Orden encontrada:', order?.id, 'restaurant_id:', order?.restaurant_id, 'Error:', error);
+            console.log('📋 Orden encontrada:', order?.id, 'branch_id:', order?.branch_id, 'Error:', error);
             
             // Solo notificar si la orden pertenece al restaurante actual
-            if (order && order.restaurant_id === restaurant.id) {
+            if (order && order.branch_id === restaurant.id) {
               // Marcar batch como notificado
               notifiedBatchesRef.current.add(batchId);
               
@@ -298,7 +298,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
                 audioRef.current.play().catch((err) => console.error('Error reproduciendo sonido:', err));
               }
             } else {
-              console.log('❌ Orden no pertenece al restaurante actual. Esperado:', restaurant.id, 'Encontrado:', order?.restaurant_id);
+              console.log('❌ Orden no pertenece al restaurante actual. Esperado:', restaurant.id, 'Encontrado:', order?.branch_id);
             }
           } else {
             console.log('⚠️ Batch no tiene order_id');
@@ -329,14 +329,14 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
             if (updatedBatch.order_id) {
               const { data: order, error } = await supabase
                 .from('orders')
-                .select('restaurant_id')
+                .select('branch_id')
                 .eq('id', updatedBatch.order_id)
                 .single();
               
-              console.log('📋 Orden encontrada (UPDATE):', order?.id, 'restaurant_id:', order?.restaurant_id, 'Error:', error);
+              console.log('📋 Orden encontrada (UPDATE):', order?.id, 'branch_id:', order?.branch_id, 'Error:', error);
               
               // Solo notificar si la orden pertenece al restaurante actual
-              if (order && order.restaurant_id === restaurant.id) {
+              if (order && order.branch_id === restaurant.id) {
                 // Marcar batch como notificado
                 notifiedBatchesRef.current.add(batchId);
                 
@@ -362,7 +362,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
                   audioRef.current.play().catch((err) => console.error('Error reproduciendo sonido:', err));
                 }
               } else {
-                console.log('❌ Orden no pertenece al restaurante actual (UPDATE). Esperado:', restaurant.id, 'Encontrado:', order?.restaurant_id);
+                console.log('❌ Orden no pertenece al restaurante actual (UPDATE). Esperado:', restaurant.id, 'Encontrado:', order?.branch_id);
               }
             } else {
               console.log('⚠️ Batch UPDATE no tiene order_id');
@@ -396,16 +396,16 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
     const cargar = async () => {
       const { count } = await (supabase as any)
         .from('order_batches')
-        .select('id, orders!inner(restaurant_id, status)', { count: 'exact', head: true })
+        .select('id, orders!inner(branch_id, status)', { count: 'exact', head: true })
         .eq('status', 'ENVIADO')
-        .eq('orders.restaurant_id', rid)
+        .eq('orders.branch_id', rid)
         .in('orders.status', ['ABIERTO', 'SOLICITADO']);
       setPendientesCocina(count ?? 0);
     };
     cargar();
     const ch = supabase.channel('sidebar-pendientes-' + rid)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'order_batches' }, () => cargar())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `restaurant_id=eq.${rid}` }, () => cargar())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `branch_id=eq.${rid}` }, () => cargar())
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [restaurant?.id]);
@@ -635,12 +635,12 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
               >
                 <Menu size={24} className="text-gray-700" />
               </button>
-              {restaurant && profile?.role !== 'restaurant_admin' && <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{restaurant.name}</span>}
+              {restaurant && profile?.role !== 'branch_admin' && <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{restaurant.name}</span>}
               {!restaurant && chainInfo && <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold border border-indigo-100">{chainInfo.name}</span>}
               {!restaurant && !chainInfo && profile?.role === 'super_admin' && <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-gray-200">Panel Central</span>}
             </div>
             {/* En el panel del restaurante el protagonista es su marca: Gustati va en el pie */}
-            {profile?.role !== 'restaurant_admin' && (
+            {profile?.role !== 'branch_admin' && (
               <img
                 src={oscuro ? logoOscuro : logoClaro}
                 alt="Gustati.app — Pide, comparte y disfruta"
@@ -689,7 +689,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
         </main>
       </div>
 
-      {profile?.role === 'restaurant_admin' ? (
+      {profile?.role === 'branch_admin' ? (
         <footer className="py-3 px-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-gray-500 border-t border-gray-100 bg-white">
           <img src={oscuro ? logoHorizOscuro : logoHorizClaro} alt="Gustati.app" className="h-6 w-auto select-none" />
           <span>Pide, comparte y disfruta</span>
@@ -744,8 +744,8 @@ const App: React.FC = () => {
       const { data: p } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
       if (p) {
         setProfile(p);
-        if (p.restaurant_id) {
-          const { data: r } = await supabase.from('restaurants').select('*, chains(name, menu_mode)').eq('id', p.restaurant_id).maybeSingle();
+        if (p.branch_id) {
+          const { data: r } = await supabase.from('branches').select('*, chains(name, menu_mode)').eq('id', p.branch_id).maybeSingle();
           if (r) { setRestaurant(r); setGlobalRestaurant(r); }
         }
       }
@@ -771,7 +771,7 @@ const App: React.FC = () => {
           profile ? (
             <Layout profile={profile} restaurant={restaurant}>
               <Routes>
-                {profile.role === 'super_admin' || (profile.role === 'restaurant_admin' && !!profile.chain_id && !profile.restaurant_id) ? (
+                {profile.role === 'super_admin' || (profile.role === 'branch_admin' && !!profile.chain_id && !profile.branch_id) ? (
                   <>
                     <Route path="/super-admin" element={profile.role === 'super_admin' ? <SuperAdminPage /> : <Navigate to={`/super-admin/chain/${profile.chain_id}`} />} />
                     <Route path="/super-admin/chain/:chainId" element={<ChainDetailsPage isSuper={profile.role === 'super_admin'} />} />

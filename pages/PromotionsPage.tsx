@@ -13,7 +13,7 @@ interface BillTier {
 
 interface Promotion {
   id: string;
-  restaurant_id: string;
+  branch_id: string;
   name: string;
   type: PromoType;
   buy_qty: number | null;
@@ -284,7 +284,7 @@ const PromotionsPage: React.FC = () => {
     const db = supabase as any;
     const [{ data: promos, error }, { data: cats }, { data: items }] = await Promise.all([
       db.from('promotions')
-        .select(esCadena ? '*, promotion_menu_items(menu_item_id), promotion_locales(restaurant_id)' : '*, promotion_menu_items(menu_item_id)')
+        .select(esCadena ? '*, promotion_menu_items(menu_item_id), promotion_locales(branch_id)' : '*, promotion_menu_items(menu_item_id)')
         .or(contentOwnerOr())
         .order('created_at', { ascending: false }),
       db.from('categories').select('id, name, parent_id, sort_order').or(menuOwnerOr()).order('sort_order', { ascending: true }),
@@ -298,14 +298,14 @@ const PromotionsPage: React.FC = () => {
 
     if (esCadena && scope.chainId) {
       const map: Record<string, string[]> = {};
-      own.forEach(p => { map[p.id] = (p.promotion_locales || []).map((x: any) => x.restaurant_id); });
+      own.forEach(p => { map[p.id] = (p.promotion_locales || []).map((x: any) => x.branch_id); });
       setPromoLocales(map);
-      const { data: locs } = await db.from('restaurants').select('id, name, address').eq('chain_id', scope.chainId).order('name');
+      const { data: locs } = await db.from('branches').select('id, name, address').eq('chain_id', scope.chainId).order('name');
       setLocales(locs || []);
     } else if (scope.chainId) {
-      const { data: chainRows } = await db.from('promotions').select('*, promotion_menu_items(menu_item_id), promotion_locales(restaurant_id)')
-        .eq('chain_id', scope.chainId).is('restaurant_id', null).order('created_at', { ascending: false });
-      setInherited((chainRows || []).filter((p: any) => appliesToLocal((p.promotion_locales || []).map((x: any) => x.restaurant_id), scope.restaurantId)));
+      const { data: chainRows } = await db.from('promotions').select('*, promotion_menu_items(menu_item_id), promotion_locales(branch_id)')
+        .eq('chain_id', scope.chainId).is('branch_id', null).order('created_at', { ascending: false });
+      setInherited((chainRows || []).filter((p: any) => appliesToLocal((p.promotion_locales || []).map((x: any) => x.branch_id), scope.restaurantId)));
     }
     setLoading(false);
   };
@@ -426,7 +426,7 @@ const PromotionsPage: React.FC = () => {
       const del = await dbs.from('promotion_locales').delete().eq('promotion_id', promoId);
       scopeError = del.error;
       if (!del.error && formLocales.length > 0) {
-        const ins = await dbs.from('promotion_locales').insert(formLocales.map(restaurant_id => ({ promotion_id: promoId, restaurant_id })));
+        const ins = await dbs.from('promotion_locales').insert(formLocales.map(branch_id => ({ promotion_id: promoId, branch_id })));
         scopeError = ins.error;
       }
     }

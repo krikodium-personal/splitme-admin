@@ -1,6 +1,6 @@
 export type PlatformFeeTier = {
   id?: string;
-  restaurant_id?: string | null;
+  branch_id?: string | null;
   sort_order: number;
   fee_bps: number;
   min_transactions: number;
@@ -65,7 +65,7 @@ export function formatArs(amount: number): string {
   }).format(Math.round(amount));
 }
 
-export const DEFAULT_TIER_DRAFTS: Omit<PlatformFeeTier, 'id' | 'restaurant_id'>[] = [
+export const DEFAULT_TIER_DRAFTS: Omit<PlatformFeeTier, 'id' | 'branch_id'>[] = [
   { sort_order: 1, fee_bps: 200, min_transactions: 0, min_sales_amount: 0, label: 'Hasta 1.000 tx y $20M — 2%' },
   { sort_order: 2, fee_bps: 100, min_transactions: 1001, min_sales_amount: 20000001, label: 'Desde 1.001 tx o $20.000.001 — 1%' },
   { sort_order: 3, fee_bps: 60, min_transactions: 2000, min_sales_amount: 40000001, label: 'Desde 2.000 tx o $40.000.001 — 0,6%' },

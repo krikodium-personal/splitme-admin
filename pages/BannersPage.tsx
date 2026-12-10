@@ -9,7 +9,7 @@ type Placement = 'home' | 'category';
 
 interface Banner {
   id: string;
-  restaurant_id: string;
+  branch_id: string;
   image_url: string | null;
   title: string | null;
   description: string | null;
@@ -76,7 +76,7 @@ const BannersPage: React.FC = () => {
     setLoading(true);
     const db = supabase as any;
     const [{ data }, { data: cats }, { data: items }] = await Promise.all([
-      db.from('banners').select(esCadena ? '*, banner_locales(restaurant_id)' : '*').or(contentOwnerOr()).order('sort_order', { ascending: true }),
+      db.from('banners').select(esCadena ? '*, banner_locales(branch_id)' : '*').or(contentOwnerOr()).order('sort_order', { ascending: true }),
       db.from('categories').select('id, name, parent_id, sort_order').or(menuOwnerOr()).order('sort_order', { ascending: true }),
       db.from('menu_items').select('id, name, category_id, price').or(menuOwnerOr()).order('sort_order', { ascending: true }),
     ]);
@@ -87,14 +87,14 @@ const BannersPage: React.FC = () => {
 
     if (esCadena && scope.chainId) {
       const map: Record<string, string[]> = {};
-      own.forEach(b => { map[b.id] = (b.banner_locales || []).map((x: any) => x.restaurant_id); });
+      own.forEach(b => { map[b.id] = (b.banner_locales || []).map((x: any) => x.branch_id); });
       setBannerLocales(map);
-      const { data: locs } = await db.from('restaurants').select('id, name, address').eq('chain_id', scope.chainId).order('name');
+      const { data: locs } = await db.from('branches').select('id, name, address').eq('chain_id', scope.chainId).order('name');
       setLocales(locs || []);
     } else if (scope.chainId) {
-      const { data: chainRows } = await db.from('banners').select('*, banner_locales(restaurant_id)')
-        .eq('chain_id', scope.chainId).is('restaurant_id', null).order('sort_order', { ascending: true });
-      setInherited((chainRows || []).filter((b: any) => appliesToLocal((b.banner_locales || []).map((x: any) => x.restaurant_id), scope.restaurantId)));
+      const { data: chainRows } = await db.from('banners').select('*, banner_locales(branch_id)')
+        .eq('chain_id', scope.chainId).is('branch_id', null).order('sort_order', { ascending: true });
+      setInherited((chainRows || []).filter((b: any) => appliesToLocal((b.banner_locales || []).map((x: any) => x.branch_id), scope.restaurantId)));
     }
     setLoading(false);
   };
@@ -104,7 +104,7 @@ const BannersPage: React.FC = () => {
     setSavingScope(true);
     const db = supabase as any;
     const del = await db.from('banner_locales').delete().eq('banner_id', scopeBanner.id);
-    const ins = del.error || ids.length === 0 ? del : await db.from('banner_locales').insert(ids.map(restaurant_id => ({ banner_id: scopeBanner.id, restaurant_id })));
+    const ins = del.error || ids.length === 0 ? del : await db.from('banner_locales').insert(ids.map(branch_id => ({ banner_id: scopeBanner.id, branch_id })));
     setSavingScope(false);
     if (ins.error) { alert(`No se pudo guardar el alcance: ${ins.error.message}`); return; }
     setBannerLocales(prev => ({ ...prev, [scopeBanner.id]: ids }));

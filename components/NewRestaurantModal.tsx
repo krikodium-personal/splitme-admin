@@ -96,13 +96,13 @@ const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose
 
       if (initialData?.id) {
         const { error: dbError } = await supabase
-          .from('restaurants')
+          .from('branches')
           .update(payload)
           .eq('id', initialData.id);
         if (dbError) throw dbError;
       } else {
         const { error: dbError } = await supabase
-          .from('restaurants')
+          .from('branches')
           .insert([payload]);
         if (dbError) throw dbError;
       }

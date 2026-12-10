@@ -48,10 +48,10 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { email, password, full_name, restaurant_id } = await req.json();
-    if (!email || !password || !restaurant_id) {
+    const { email, password, full_name, branch_id } = await req.json();
+    if (!email || !password || !branch_id) {
       return new Response(
-        JSON.stringify({ error: "email, password y restaurant_id son requeridos" }),
+        JSON.stringify({ error: "email, password y branch_id son requeridos" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
     const { error: profileError } = await supabaseAdmin
       .from("profiles")
       .upsert(
-        { id: authUser.user.id, role: "restaurant_admin", restaurant_id, full_name: full_name?.trim() || null },
+        { id: authUser.user.id, role: "branch_admin", branch_id, full_name: full_name?.trim() || null },
         { onConflict: "id" }
       );
 
