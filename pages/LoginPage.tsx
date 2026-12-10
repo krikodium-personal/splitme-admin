@@ -2,7 +2,18 @@
 import React, { useState } from 'react';
 import { supabase } from '../supabase';
 import { useNavigate } from 'react-router-dom';
-import { Lock, Mail, Loader2, AlertCircle, ShieldCheck, User, Zap, Eye, EyeOff } from 'lucide-react';
+import { Lock, Mail, Loader2, AlertCircle, ShieldCheck, Zap, Eye, EyeOff, Moon, Sun } from 'lucide-react';
+import logoClaro from '../assets/gustati-wordmark-slogan-claro.svg';
+import logoOscuro from '../assets/gustati-wordmark-slogan-oscuro.svg';
+import '../skin.css';
+
+// Accesos rápidos para pruebas: solo existen al correr el panel en local (npm run dev) y leen las cuentas de
+// VITE_DEV_LOGINS en .env.local (fuera de git). Nunca viajan en el código publicado.
+interface AccesoRapido { label: string; email: string; password: string; }
+const ACCESOS: AccesoRapido[] = (() => {
+  if (!import.meta.env.DEV) return [];
+  try { return JSON.parse(import.meta.env.VITE_DEV_LOGINS || '[]'); } catch { return []; }
+})();
 
 const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -12,15 +23,16 @@ const LoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
 
-  const handleQuickLogin = (role: 'super' | 'resto') => {
-    if (role === 'super') {
-      setEmail('krikodium@gmail.com');
-      setPassword('kriko1');
-    } else {
-      setEmail('joaco@email.com');
-      setPassword('123123');
-    }
-  };
+  const [oscuro, setOscuro] = useState(() => {
+    try { return localStorage.getItem('splitme-admin-tema') === 'oscuro'; } catch { return false; }
+  });
+  const alternarTema = () => setOscuro(prev => {
+    const next = !prev;
+    try { localStorage.setItem('splitme-admin-tema', next ? 'oscuro' : 'claro'); } catch { /* sin storage */ }
+    return next;
+  });
+
+  const handleQuickLogin = (a: AccesoRapido) => { setEmail(a.email); setPassword(a.password); };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,53 +102,44 @@ const LoginPage: React.FC = () => {
     }
   };
 
+  const campo = 'w-full bg-gray-50 border border-gray-100 rounded-2xl py-4 pl-12 text-gray-900 focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-medium';
   return (
-    <div className="min-h-screen bg-[#050505] flex items-center justify-center p-6 relative overflow-hidden font-sans">
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-indigo-600/20 rounded-full blur-[120px]"></div>
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-600/10 rounded-full blur-[120px]"></div>
+    <div className={`gskin min-h-screen bg-gray-50 flex items-center justify-center p-6 relative ${oscuro ? 'tema-oscuro' : ''}`}>
+      <button
+        type="button"
+        onClick={alternarTema}
+        className="absolute top-5 right-5 p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-500"
+        aria-label={oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+        title={oscuro ? 'Modo claro' : 'Modo oscuro'}
+      >
+        {oscuro ? <Sun size={20} /> : <Moon size={20} />}
+      </button>
 
-      <div className="w-full max-w-md z-10 animate-in fade-in zoom-in-95 duration-700">
-        <div className="flex flex-col items-center mb-10">
-          <div className="w-16 h-16 bg-indigo-600 rounded-[1.5rem] flex items-center justify-center text-white font-black text-3xl shadow-2xl shadow-indigo-500/20 mb-6">
-            G
-          </div>
-          <h1 className="text-4xl font-black text-white tracking-tighter text-center">Gustati.app <span className="text-indigo-500">Admin</span></h1>
-          <p className="text-gray-500 text-sm mt-2 font-medium tracking-tight uppercase tracking-widest text-[10px]">Gestión de Ecosistemas Gastronómicos</p>
+      <div className="w-full max-w-md">
+        <div className="flex flex-col items-center mb-8">
+          <img src={oscuro ? logoOscuro : logoClaro} alt="Gustati.app — Pide, comparte y disfruta" className="h-20 w-auto select-none" />
+          <p className="text-gray-500 text-sm mt-4">Panel de administración</p>
         </div>
 
-        <div className="bg-white/5 backdrop-blur-xl border border-white/10 p-10 rounded-[2.5rem] shadow-2xl">
-          <form onSubmit={handleLogin} className="space-y-6">
+        <div className="bg-white border border-gray-100 p-8 rounded-[2.5rem] shadow-xl">
+          <form onSubmit={handleLogin} className="space-y-5">
             <div className="space-y-2">
-              <label className="text-[10px] font-black uppercase text-gray-500 tracking-widest ml-1">Email</label>
+              <label className="text-sm font-medium text-gray-500 ml-1">Correo</label>
               <div className="relative">
-                <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
-                <input 
-                  type="email" 
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@restaurante.com"
-                  className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-4 text-white focus:ring-2 focus:ring-indigo-500 focus:bg-white/10 outline-none transition-all font-medium"
-                />
+                <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@restaurante.com" autoComplete="username" className={`${campo} pr-4`} />
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="text-[10px] font-black uppercase text-gray-500 tracking-widest ml-1">Contraseña</label>
+              <label className="text-sm font-medium text-gray-500 ml-1">Contraseña</label>
               <div className="relative">
-                <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
-                <input 
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-12 text-white focus:ring-2 focus:ring-indigo-500 focus:bg-white/10 outline-none transition-all font-medium"
-                />
+                <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" className={`${campo} pr-12`} />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/10 transition-colors"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
                   aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -145,51 +148,44 @@ const LoginPage: React.FC = () => {
             </div>
 
             {error && (
-              <div className="bg-rose-500/10 border border-rose-500/20 p-4 rounded-2xl flex items-center gap-3 text-rose-400 animate-shake">
+              <div className="bg-rose-50 border border-rose-100 p-4 rounded-2xl flex items-center gap-3 text-rose-600">
                 <AlertCircle size={20} className="shrink-0" />
-                <p className="text-xs font-bold leading-tight">{error}</p>
+                <p className="text-sm font-medium leading-tight">{error}</p>
               </div>
             )}
 
-            <button 
-              type="submit" 
+            <button
+              type="submit"
               disabled={loading}
-              className="w-full bg-indigo-600 text-white py-5 rounded-2xl font-black shadow-xl shadow-indigo-500/20 hover:bg-indigo-700 transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-3 uppercase tracking-widest text-xs"
+              className="w-full bg-indigo-600 text-white py-4 rounded-2xl font-bold shadow-lg hover:bg-indigo-700 transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-3"
             >
-              {loading ? <Loader2 size={18} className="animate-spin" /> : <ShieldCheck size={18}/>}
-              Acceder al Panel
+              {loading ? <Loader2 size={18} className="animate-spin" /> : <ShieldCheck size={18} />}
+              Acceder al panel
             </button>
           </form>
 
-          {/* Panel de Acceso Rápido para Desarrollo */}
-          <div className="mt-10 pt-8 border-t border-white/10">
-            <p className="text-center text-[9px] font-black uppercase text-gray-500 tracking-widest mb-4 flex items-center justify-center gap-2">
-              <Zap size={10} className="text-amber-500" /> Desarrollo: Autocompletar
-            </p>
-            <div className="flex gap-3">
-              <button 
-                type="button"
-                onClick={() => handleQuickLogin('super')}
-                className="flex-1 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 p-3 rounded-xl transition-all flex flex-col items-center gap-1 group"
-              >
-                <ShieldCheck size={14} className="text-indigo-400 group-hover:scale-110 transition-transform" />
-                <span className="text-[10px] font-black text-gray-300 uppercase">Super Admin</span>
-              </button>
-              <button 
-                type="button"
-                onClick={() => handleQuickLogin('resto')}
-                className="flex-1 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 p-3 rounded-xl transition-all flex flex-col items-center gap-1 group"
-              >
-                <User size={14} className="text-purple-400 group-hover:scale-110 transition-transform" />
-                <span className="text-[10px] font-black text-gray-300 uppercase">Resto Admin</span>
-              </button>
+          {ACCESOS.length > 0 && (
+            <div className="mt-8 pt-6 border-t border-gray-100">
+              <p className="text-center text-xs text-gray-400 mb-3 flex items-center justify-center gap-2">
+                <Zap size={12} className="text-amber-500" /> Pruebas en local: autocompletar
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {ACCESOS.map(a => (
+                  <button
+                    key={a.label}
+                    type="button"
+                    onClick={() => handleQuickLogin(a)}
+                    className="bg-gray-50 border border-gray-100 hover:border-indigo-200 hover:bg-white px-3 py-3 rounded-xl text-sm font-medium text-gray-700 transition-all"
+                  >
+                    {a.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
-        
-        <p className="text-center text-gray-700 text-[10px] font-black mt-10 uppercase tracking-widest">
-          © 2026 Gustati.app Platform
-        </p>
+
+        <p className="text-center text-gray-400 text-xs mt-8">© 2026 Gustati.app</p>
       </div>
     </div>
   );
