@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../supabase';
 import { X, Loader2, Store, CheckCircle2, AlertCircle, MapPin, Info, Camera, UploadCloud, Edit3 } from 'lucide-react';
 import { Restaurant } from '../types';
+import AddressPicker, { AddressValue } from './AddressPicker';
 
 interface NewRestaurantModalProps {
   isOpen: boolean;
@@ -16,7 +17,7 @@ interface NewRestaurantModalProps {
 const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose, onSuccess, initialData, chainId }) => {
   const esLocal = !!chainId;
   const [name, setName] = useState('');
-  const [address, setAddress] = useState('');
+  const [addr, setAddr] = useState<AddressValue>({ address: '', lat: null, lng: null, placeId: null });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -27,11 +28,11 @@ const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose
     if (isOpen) {
       if (initialData) {
         setName(initialData.name || '');
-        setAddress(initialData.address || '');
+        setAddr({ address: initialData.address || '', lat: initialData.lat ?? null, lng: initialData.lng ?? null, placeId: initialData.place_id ?? null });
         setPreviewUrl(initialData.logo_url || null);
       } else {
         setName('');
-        setAddress('');
+        setAddr({ address: '', lat: null, lng: null, placeId: null });
         setPreviewUrl(null);
       }
       setSelectedFile(null);
@@ -58,7 +59,7 @@ const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !address.trim()) {
+    if (!name.trim() || !addr.address.trim()) {
       setLocalError("Nombre y dirección son obligatorios.");
       return;
     }
@@ -89,7 +90,10 @@ const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose
 
       const payload = { 
         name: name.trim(),
-        address: address.trim(),
+        address: addr.address.trim(),
+        lat: addr.lat,
+        lng: addr.lng,
+        place_id: addr.placeId,
         logo_url: finalLogoUrl,
         ...(chainId && !initialData?.id ? { chain_id: chainId } : {})
       };
@@ -162,10 +166,7 @@ const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose
 
             <div className="space-y-1.5">
               <label className="text-[10px] font-black uppercase text-gray-400 tracking-widest ml-1">Dirección</label>
-              <div className="relative">
-                <MapPin size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input required type="text" className="w-full bg-gray-50 border-2 border-transparent rounded-2xl py-4 pl-12 pr-4 text-gray-900 font-bold outline-none focus:ring-2 focus:ring-indigo-500 transition-all" placeholder="Dirección" value={address} onChange={(e) => setAddress(e.target.value)} />
-              </div>
+              <AddressPicker value={addr} onChange={setAddr} inputClassName="w-full bg-gray-50 border-2 border-transparent rounded-2xl py-4 pl-12 pr-10 text-gray-900 font-bold outline-none focus:ring-2 focus:ring-indigo-500 transition-all" />
             </div>
           </div>
 

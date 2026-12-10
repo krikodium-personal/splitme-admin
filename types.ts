@@ -4,6 +4,9 @@ export interface Restaurant {
   name: string;
   logo_url?: string;
   address?: string;
+  lat?: number | null;
+  lng?: number | null;
+  place_id?: string | null;
   access_code?: string;
   plan: 'Basic' | 'Premium' | 'Enterprise';
   chain_id?: string | null;

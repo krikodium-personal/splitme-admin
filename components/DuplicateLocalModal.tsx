@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Loader2, Copy, Info } from 'lucide-react';
 import { supabase } from '../supabase';
 import { MenuMode, Restaurant } from '../types';
+import AddressPicker, { AddressValue } from './AddressPicker';
 
 interface Props {
   local: Restaurant;
@@ -15,7 +16,7 @@ interface Props {
 const DuplicateLocalModal: React.FC<Props> = ({ local, menuMode, onClose, onDone }) => {
   const perLocal = menuMode === 'per_local';
   const [name, setName] = useState(local.name);
-  const [address, setAddress] = useState('');
+  const [addr, setAddr] = useState<AddressValue>({ address: '', lat: null, lng: null, placeId: null });
   const [tables, setTables] = useState(true);
   const [menu, setMenu] = useState(true);
   const [promos, setPromos] = useState(true);
@@ -28,13 +29,14 @@ const DuplicateLocalModal: React.FC<Props> = ({ local, menuMode, onClose, onDone
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !address.trim()) { setError('El nombre y la dirección son obligatorios.'); return; }
+    if (!name.trim() || !addr.address.trim()) { setError('El nombre y la dirección son obligatorios.'); return; }
     setBusy(true); setError(null);
     const { data: id, error: err } = await (supabase as any).rpc('duplicate_branch', {
-      p_source: local.id, p_name: name.trim(), p_address: address.trim(),
+      p_source: local.id, p_name: name.trim(), p_address: addr.address.trim(),
       p_opts: { tables, menu, promos: promos && promosPosibles, fees },
     });
     if (err) { setBusy(false); setError(err.message || 'No se pudo duplicar el local.'); return; }
+    if (addr.lat != null) await (supabase as any).from('branches').update({ lat: addr.lat, lng: addr.lng, place_id: addr.placeId }).eq('id', id);
     const { data: nuevo } = await (supabase as any).from('branches').select('id, name, access_code').eq('id', id).single();
     setBusy(false);
     onDone(nuevo || { id, name: name.trim() });
@@ -75,7 +77,7 @@ const DuplicateLocalModal: React.FC<Props> = ({ local, menuMode, onClose, onDone
 
           <div>
             <label className="block text-xs font-black text-gray-500 uppercase mb-1">Dirección del nuevo local</label>
-            <input autoFocus value={address} onChange={e => setAddress(e.target.value)} required className="w-full p-3 border border-gray-200 rounded-xl font-medium" placeholder="Calle y número" />
+            <AddressPicker value={addr} onChange={setAddr} inputClassName="w-full p-3 pl-11 pr-10 border border-gray-200 rounded-xl font-medium" />
           </div>
           <div>
             <label className="block text-xs font-black text-gray-500 uppercase mb-1">Nombre</label>
