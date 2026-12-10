@@ -613,7 +613,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
             handleLogout();
             setIsMobileMenuOpen(false);
           }} 
-          className="flex items-center space-x-3 text-gray-400 hover:text-red-500 transition-colors p-4 mt-auto"
+          className="flex items-center space-x-3 text-rose-600 hover:bg-rose-50 rounded-xl transition-colors p-4 mt-auto"
         >
           <LogOut size={20} />
           <span className="font-medium text-sm">Salir</span>
@@ -634,7 +634,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
           <nav className="space-y-2 flex-1">
           {renderNav()}
         </nav>
-          <button onClick={handleLogout} className="flex items-center space-x-3 text-gray-400 hover:text-red-500 transition-colors p-4 mt-auto">
+          <button onClick={handleLogout} className="flex items-center space-x-3 text-rose-600 hover:bg-rose-50 rounded-xl transition-colors p-4 mt-auto">
             <LogOut size={20} />
             <span className="font-medium text-sm">Salir</span>
           </button>
@@ -684,7 +684,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
               {sinBarra && (
                 <button
                   onClick={handleLogout}
-                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-500 hover:text-red-500"
+                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors text-rose-600 hover:bg-rose-50"
                   aria-label="Salir"
                   title="Salir"
                 >
