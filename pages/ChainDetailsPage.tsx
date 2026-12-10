@@ -248,14 +248,14 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
       </section>
 
       {chain?.id && (
-        <PlatformFeePanel
+        <div className="mb-10"><PlatformFeePanel
           chainId={chain.id}
           editable={isSuper}
           title="Comisión Gustati.app"
           subtitle={isSuper
             ? 'Rige para todos los locales del restaurante. Se liquida aparte; no se descuenta en Mercado Pago.'
             : 'Rige para todos tus locales. La define el equipo Gustati.app y se liquida aparte (no se descuenta en Mercado Pago).'}
-        />
+        /></div>
       )}
 
       {isSuper && (<section className="bg-white rounded-[2.5rem] border border-gray-100 shadow-sm p-8 space-y-8">
