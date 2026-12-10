@@ -25,10 +25,19 @@ const cargarGoogle = (): Promise<any> => {
   return cargando;
 };
 
-interface Props { value: AddressValue; onChange: (v: AddressValue) => void; inputClassName: string; }
+interface Props {
+  value: AddressValue;
+  onChange: (v: AddressValue) => void;
+  inputClassName: string;
+  /** Centro de referencia para ordenar por cercanía (p. ej. otro local del restaurante). Por defecto, Buenos Aires. */
+  bias?: { lat: number; lng: number };
+  /** Países permitidos (códigos ISO de 2 letras). Por defecto, Argentina. */
+  countries?: string[];
+}
+const CENTRO_POR_DEFECTO = { lat: -34.6037, lng: -58.3816 };
 interface Sugerencia { texto: string; pred: any; }
 
-const AddressPicker: React.FC<Props> = ({ value, onChange, inputClassName }) => {
+const AddressPicker: React.FC<Props> = ({ value, onChange, inputClassName, bias, countries = ['ar'] }) => {
   const [lib, setLib] = useState<{ places: any; maps: any; marker: any } | null>(null);
   const [fallo, setFallo] = useState(false);
   const [sugerencias, setSugerencias] = useState<Sugerencia[]>([]);
@@ -79,7 +88,12 @@ const AddressPicker: React.FC<Props> = ({ value, onChange, inputClassName }) => 
       setBuscando(true);
       try {
         sesion.current ||= new lib.places.AutocompleteSessionToken();
-        const { suggestions } = await lib.places.AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: texto, sessionToken: sesion.current, language: 'es' });
+        const { suggestions } = await lib.places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+          input: texto, sessionToken: sesion.current, language: 'es',
+          includedRegionCodes: countries,
+          origin: bias || CENTRO_POR_DEFECTO,
+          locationBias: { center: bias || CENTRO_POR_DEFECTO, radius: 50000 },
+        });
         setSugerencias((suggestions || []).filter((x: any) => x.placePrediction).slice(0, 5).map((x: any) => ({ texto: x.placePrediction.text.toString(), pred: x.placePrediction })));
         setAbierto(true);
       } catch { setFallo(true); setSugerencias([]); }
