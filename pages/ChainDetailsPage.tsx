@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Copy, Edit3, ArrowLeft, Store, Plus, MapPin, Key, ExternalLink, Loader2, CheckCircle2, AlertTriangle, Save, X, Trash2, Users, TrendingUp, ShoppingBag } from 'lucide-react';
+import { MoreVertical, Copy, Edit3, ArrowLeft, Store, Plus, MapPin, Key, ExternalLink, Loader2, CheckCircle2, AlertTriangle, Save, X, Trash2, Users, TrendingUp, ShoppingBag } from 'lucide-react';
 import { supabase } from '../supabase';
 import PlatformFeePanel from '../components/PlatformFeePanel';
 import { Chain, MenuMode, MENU_MODES, Restaurant } from '../types';
@@ -35,6 +35,15 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [toDuplicate, setToDuplicate] = useState<Restaurant | null>(null);
   const [toEdit, setToEdit] = useState<Restaurant | null>(null);
+  const [menuLocal, setMenuLocal] = useState<string | null>(null);
+  useEffect(() => {
+    if (!menuLocal) return;
+    const cerrar = () => setMenuLocal(null);
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar(); };
+    document.addEventListener('click', cerrar);
+    document.addEventListener('keydown', tecla);
+    return () => { document.removeEventListener('click', cerrar); document.removeEventListener('keydown', tecla); };
+  }, [menuLocal]);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => { if (chainId) load(); }, [chainId]);
@@ -314,8 +323,26 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
               <div
                 key={l.id}
                 onClick={() => navigate(`/super-admin/restaurant/${l.id}`)}
-                className="group bg-white rounded-[2.5rem] p-8 border border-gray-100 shadow-sm hover:shadow-2xl hover:border-indigo-100 transition-all duration-500 flex flex-col cursor-pointer"
+                className="group bg-white rounded-[2.5rem] p-8 border border-gray-100 shadow-sm hover:shadow-2xl hover:border-indigo-100 transition-all duration-500 flex flex-col cursor-pointer relative"
               >
+                {canEditLocals && (
+                  <div className="absolute top-5 right-5" onClick={e => e.stopPropagation()}>
+                    <button
+                      onClick={() => setMenuLocal(menuLocal === l.id ? null : l.id)}
+                      className="p-2 rounded-xl text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+                      aria-label={`Acciones de ${l.name}`} aria-haspopup="menu" aria-expanded={menuLocal === l.id}
+                    >
+                      <MoreVertical size={20} />
+                    </button>
+                    {menuLocal === l.id && (
+                      <div role="menu" className="absolute right-0 mt-1 w-48 bg-white border border-gray-100 rounded-xl shadow-xl py-1 z-20">
+                        <button role="menuitem" onClick={() => { setMenuLocal(null); setToEdit(l); }} className="w-full text-left px-4 py-2.5 text-sm text-gray-800 hover:bg-gray-50 flex items-center gap-2"><Edit3 size={15} /> Editar datos</button>
+                        <button role="menuitem" onClick={() => { setMenuLocal(null); setToDuplicate(l); }} className="w-full text-left px-4 py-2.5 text-sm text-gray-800 hover:bg-gray-50 flex items-center gap-2"><Copy size={15} /> Duplicar local</button>
+                        <button role="menuitem" onClick={() => { setMenuLocal(null); setDeleteError(null); setToDelete({ kind: 'local', id: l.id, name: l.name }); }} className="w-full text-left px-4 py-2.5 text-sm text-rose-600 hover:bg-rose-50 flex items-center gap-2"><Trash2 size={15} /> Borrar local</button>
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div className="w-14 h-14 bg-gray-50 rounded-2xl overflow-hidden border border-gray-100 group-hover:border-indigo-200 transition-colors flex items-center justify-center mb-5">
                   {l.logo_url ? (
                     <img src={l.logo_url} alt={l.name} className="w-full h-full object-cover" />
@@ -336,30 +363,6 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
                 <button className="mt-auto w-full bg-gray-50 text-gray-900 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all flex items-center justify-center gap-2 group/btn shadow-sm">
                   Administrar local <ExternalLink size={14} className="group-hover/btn:translate-x-1 group-hover/btn:-translate-y-1 transition-transform" />
                 </button>
-                {canEditLocals && (
-                  <button
-                    onClick={e => { e.stopPropagation(); setToEdit(l); }}
-                    className="mt-2 w-full py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest text-indigo-600 hover:bg-indigo-50 transition-colors flex items-center justify-center gap-2"
-                  >
-                    <Edit3 size={14} /> Editar datos
-                  </button>
-                )}
-                {canEditLocals && (
-                  <button
-                    onClick={e => { e.stopPropagation(); setToDuplicate(l); }}
-                    className="mt-2 w-full py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest text-indigo-600 hover:bg-indigo-50 transition-colors flex items-center justify-center gap-2"
-                  >
-                    <Copy size={14} /> Duplicar local
-                  </button>
-                )}
-                {canEditLocals && (
-                  <button
-                    onClick={e => { e.stopPropagation(); setDeleteError(null); setToDelete({ kind: 'local', id: l.id, name: l.name }); }}
-                    className="mt-2 w-full py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest text-rose-500 hover:bg-rose-50 transition-colors flex items-center justify-center gap-2"
-                  >
-                    <Trash2 size={14} /> Borrar local
-                  </button>
-                )}
               </div>
             ))}
           </div>
