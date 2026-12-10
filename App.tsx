@@ -464,13 +464,13 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
     </>
   );
 
-  // En el panel global del super admin hay un único enlace («Inicio»): se oculta la barra lateral y el contenido ocupa todo el ancho.
+  // En el panel global del super admin hay un único enlace («Panel global»): se oculta la barra lateral y el contenido ocupa todo el ancho.
   const sinBarra = isSuper && !isChainAdmin && !managedId && !chainIdFromPath;
   const menuCentral = !!restaurant?.chains?.menu_mode && restaurant.chains.menu_mode !== 'per_local';
 
   const chainNav = (close?: () => void) => (
     <>
-      {!isChainAdmin && <SidebarLink to="/super-admin" icon={Globe} label="Inicio" onMobileClick={close} />}
+      {!isChainAdmin && <SidebarLink to="/super-admin" icon={Globe} label="Panel global" onMobileClick={close} />}
       <div className="px-4 py-2 mt-4 text-xs font-black text-gray-400 uppercase tracking-widest truncate">{chainInfo?.name || 'Cargando...'}</div>
       <SidebarLink to={`/super-admin/chain/${chainIdFromPath}`} icon={Store} label={isChainAdmin ? 'Resumen y locales' : 'Locales y modo de menú'} onMobileClick={close} />
       {canManageUsers && <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/users`} icon={Users} label="Usuarios" onMobileClick={close} />}
@@ -491,7 +491,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
   const renderNav = (close?: () => void) =>
     isSuper && chainIdFromPath && !managedId ? chainNav(close) : isSuper ? (
       <>
-        {!isChainAdmin && <SidebarLink to="/super-admin" icon={Globe} label="Inicio" onMobileClick={close} />}
+        {!isChainAdmin && <SidebarLink to="/super-admin" icon={Globe} label="Panel global" onMobileClick={close} />}
         {managedId && (
           <>
             <div className="px-4 py-2 mt-4 text-xs font-black text-gray-400 uppercase tracking-widest truncate">
