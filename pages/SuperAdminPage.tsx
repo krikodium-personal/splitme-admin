@@ -197,7 +197,7 @@ const SuperAdminPage: React.FC = () => {
         {negocio.cargado && restaurants.length > 0 && (
           <table className="gd-fee-table" aria-label="Detalle por restaurante">
             <thead>
-              <tr><th>Restaurante</th><th>Tramo comisión</th><th>Cobros</th><th>Ventas</th><th>Comisión Gustati</th></tr>
+              <tr><th>Restaurante</th><th>Tramo comisión</th><th># ventas</th><th>$ ventas</th><th>Comisión Gustati</th></tr>
             </thead>
             <tbody>
               {[...restaurants]
