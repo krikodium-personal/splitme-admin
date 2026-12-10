@@ -197,7 +197,7 @@ const SuperAdminPage: React.FC = () => {
         {negocio.cargado && restaurants.length > 0 && (
           <table className="gd-fee-table" aria-label="Detalle por restaurante">
             <thead>
-              <tr><th>Restaurante</th><th>Cobros</th><th>Ventas</th><th>Comisión Gustati</th><th>% y tramo vigente</th></tr>
+              <tr><th>Restaurante</th><th>Cobros</th><th>Ventas</th><th>Comisión Gustati</th><th>Tramo vigente</th></tr>
             </thead>
             <tbody>
               {[...restaurants]
@@ -215,8 +215,8 @@ const SuperAdminPage: React.FC = () => {
                         if (!t?.tier) return '-';
                         return (
                           <>
-                            <strong>{formatFeePercent(t.tier.fee_bps)}</strong>
-                            <span className="gd-muted"> · {t.tier.label || `Tramo ${t.tier.sort_order}`}{t.propio ? ' (acuerdo propio)' : ''}</span>
+                            Tramo {t.tier.sort_order} - <strong>{formatFeePercent(t.tier.fee_bps)}</strong>
+                            {t.propio && <span className="gd-muted"> (acuerdo propio)</span>}
                           </>
                         );
                       })()}
