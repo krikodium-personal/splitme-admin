@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { MoreVertical, Copy, Edit3, ArrowLeft, Store, Plus, MapPin, Key, ExternalLink, Loader2, CheckCircle2, AlertTriangle, Save, X, Trash2, Users, TrendingUp, ShoppingBag } from 'lucide-react';
 import { supabase } from '../supabase';
@@ -102,13 +102,51 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
   };
 
   const modeChanged = !!chain && menuMode !== chain.menu_mode;
-  const nameChanged = !!chain && name.trim() !== chain.name;
+  const logoInput = useRef<HTMLInputElement>(null);
+  const [editando, setEditando] = useState(false);
+  const [guardandoDatos, setGuardandoDatos] = useState(false);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [errorDatos, setErrorDatos] = useState<string | null>(null);
+  const abrirEdicion = () => { if (!chain) return; setName(chain.name); setLogoFile(null); setLogoPreview(null); setErrorDatos(null); setEditando(true); };
+  const cerrarEdicion = () => { if (chain) setName(chain.name); setLogoFile(null); setLogoPreview(null); setEditando(false); };
+  const elegirLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setLogoFile(f);
+    setLogoPreview(URL.createObjectURL(f));
+  };
+  const guardarDatos = async () => {
+    if (!chain) return;
+    const nuevo = name.trim();
+    if (!nuevo) { setErrorDatos('El nombre no puede quedar vacío.'); return; }
+    setGuardandoDatos(true);
+    setErrorDatos(null);
+    const cambios: { name?: string; logo_url?: string } = {};
+    if (nuevo !== chain.name) cambios.name = nuevo;
+    if (logoFile) {
+      const nombre = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${logoFile.name.split('.').pop()}`;
+      const { error: upErr } = await supabase.storage.from('logos').upload(nombre, logoFile);
+      if (upErr) { setGuardandoDatos(false); setErrorDatos(upErr.message || 'No se pudo subir la imagen.'); return; }
+      cambios.logo_url = supabase.storage.from('logos').getPublicUrl(nombre).data.publicUrl;
+    }
+    if (Object.keys(cambios).length > 0) {
+      const { error } = await supabase.from('chains').update(cambios).eq('id', chain.id);
+      if (error) { setGuardandoDatos(false); setErrorDatos(error.message || 'No se pudieron guardar los cambios.'); return; }
+    }
+    setGuardandoDatos(false);
+    setEditando(false);
+    setLogoFile(null);
+    setLogoPreview(null);
+    if (Object.keys(cambios).length > 0) { setMessage({ type: 'success', text: 'Datos del restaurante actualizados.' }); load(); }
+  };
 
   const save = async () => {
-    if (!chain || !name.trim()) return;
+    if (!chain) return;
     setSaving(true);
     setMessage(null);
-    const { error } = await supabase.from('chains').update({ name: name.trim(), menu_mode: menuMode }).eq('id', chain.id);
+    const { error } = await supabase.from('chains').update({ menu_mode: menuMode }).eq('id', chain.id);
     setSaving(false);
     setConfirmMode(false);
     if (error) {
@@ -208,10 +246,52 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
           </div>
           <div className="min-w-0">
             <p className="text-[10px] font-black uppercase text-gray-400 tracking-widest">Restaurante</p>
-            <h1 className="text-4xl font-black text-gray-900 tracking-tighter truncate">{chain.name}</h1>
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="text-4xl font-black text-gray-900 tracking-tighter truncate">{chain.name}</h1>
+              {isSuper && (
+                <button onClick={abrirEdicion} className="p-2 rounded-xl text-gray-400 hover:text-indigo-600 hover:bg-gray-100 shrink-0" title="Editar nombre e imagen" aria-label="Editar nombre e imagen del restaurante">
+                  <Edit3 size={18} />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
+
+      {editando && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40" onClick={cerrarEdicion}>
+          <div role="dialog" aria-modal="true" aria-label="Editar restaurante" className="w-full max-w-md bg-white rounded-[2rem] p-8 shadow-2xl border border-gray-100" onClick={e => e.stopPropagation()}>
+            <h3 className="text-xl font-black text-gray-900">Editar restaurante</h3>
+            <div className="mt-6 flex items-center gap-4">
+              <button type="button" onClick={() => logoInput.current?.click()} className="relative w-20 h-20 rounded-2xl overflow-hidden border border-gray-100 bg-gray-50 flex items-center justify-center shrink-0 group" aria-label="Cambiar imagen">
+                {(logoPreview || chain.logo_url) ? (
+                  <img src={logoPreview || chain.logo_url!} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <span className="font-black text-xl text-indigo-600">{chain.name.substring(0, 2).toUpperCase()}</span>
+                )}
+                <span className="absolute inset-0 bg-black/40 text-white text-[11px] font-bold flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">Cambiar</span>
+              </button>
+              <input ref={logoInput} type="file" accept="image/*" className="hidden" onChange={elegirLogo} />
+              <p className="text-sm text-gray-500">Toca la imagen para cambiarla.</p>
+            </div>
+            <div className="mt-6 space-y-1.5">
+              <label className="text-[10px] font-black uppercase text-gray-400 tracking-widest ml-1">Nombre del restaurante</label>
+              <input
+                autoFocus type="text" value={name} onChange={e => setName(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') guardarDatos(); }}
+                className="w-full bg-gray-50 border-2 border-transparent rounded-2xl py-3 px-4 text-gray-900 font-bold outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            {errorDatos && <p className="text-sm text-rose-600 font-bold mt-3">{errorDatos}</p>}
+            <div className="flex gap-3 mt-8">
+              <button onClick={cerrarEdicion} className="flex-1 py-3 rounded-2xl font-bold text-gray-500 bg-gray-100 hover:bg-gray-200">Cancelar</button>
+              <button onClick={guardarDatos} disabled={guardandoDatos || !name.trim()} className="flex-[2] py-3 rounded-2xl font-black text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 flex items-center justify-center gap-2">
+                {guardandoDatos ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />} Guardar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {message && (
         <div className={`p-4 rounded-2xl text-sm font-bold border ${message.type === 'success' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-rose-50 text-rose-600 border-rose-100'}`}>
@@ -262,16 +342,6 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
       )}
 
       {isSuper && (<section className="bg-white rounded-[2.5rem] border border-gray-100 shadow-sm p-8 space-y-8">
-        <div className="space-y-1.5 max-w-md">
-          <label className="text-[10px] font-black uppercase text-gray-400 tracking-widest ml-1">Nombre de la cadena</label>
-          <input
-            type="text"
-            value={name}
-            onChange={e => setName(e.target.value)}
-            className="w-full bg-gray-50 border-2 border-transparent rounded-2xl py-4 px-4 text-gray-900 font-bold outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-        </div>
-
         <div className="space-y-3">
           <div>
             <h2 className="text-lg font-black text-gray-900">Modo de menú</h2>
@@ -298,7 +368,7 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
         <div className="flex justify-end">
           <button
             onClick={onSaveClick}
-            disabled={saving || !name.trim() || (!modeChanged && !nameChanged)}
+            disabled={saving || !modeChanged}
             className="px-8 py-4 bg-indigo-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-indigo-700 disabled:opacity-40 flex items-center gap-2 active:scale-95 transition-all"
           >
             {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />} Guardar cambios
