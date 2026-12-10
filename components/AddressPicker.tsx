@@ -15,6 +15,8 @@ const cargarGoogle = (): Promise<any> => {
     cargando = new Promise((resolve, reject) => {
       // Con loading=async, importLibrary recién existe cuando Google avisa por el callback (no en onload)
       w.__gmapsListo = () => resolve(w.google);
+      // Google avisa por acá cuando rechaza la clave (p. ej. desde un dominio no autorizado)
+      w.gm_authFailure = () => window.dispatchEvent(new Event('gmaps-auth-fail'));
       const s = document.createElement('script');
       s.src = `https://maps.googleapis.com/maps/api/js?key=${KEY}&v=weekly&loading=async&language=es&callback=__gmapsListo`;
       s.async = true;
@@ -50,6 +52,12 @@ const AddressPicker: React.FC<Props> = ({ value, onChange, inputClassName, bias,
   const timer = useRef<number>();
   const valueRef = useRef(value);
   valueRef.current = value;
+
+  useEffect(() => {
+    const alFallar = () => setFallo(true);
+    window.addEventListener('gmaps-auth-fail', alFallar);
+    return () => window.removeEventListener('gmaps-auth-fail', alFallar);
+  }, []);
 
   useEffect(() => {
     let vivo = true;
@@ -143,7 +151,7 @@ const AddressPicker: React.FC<Props> = ({ value, onChange, inputClassName, bias,
           </ul>
         )}
       </div>
-      {value.lat != null && value.lng != null && lib && (
+      {value.lat != null && value.lng != null && lib && !fallo && (
         <div>
           <div ref={mapaRef} className="w-full h-48 rounded-2xl overflow-hidden border border-gray-100" />
           <p className="text-[10px] text-gray-400 font-medium mt-1 ml-1">Arrastra el punto si necesitas afinar la ubicación.</p>
