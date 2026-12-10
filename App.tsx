@@ -55,9 +55,9 @@ const NewBatchesContext = createContext<NewBatchesContextType>({
   clearNewBatchForOrder: () => {}
 });
 
-const SidebarLink = ({ to, icon: Icon, label, badgeCount, onNavigate, onMobileClick }: { to: string, icon: any, label: string, badgeCount?: number, onNavigate?: () => void, onMobileClick?: () => void }) => {
+const SidebarLink = ({ to, icon: Icon, label, badgeCount, onNavigate, onMobileClick, active }: { to: string, icon: any, label: string, badgeCount?: number, onNavigate?: () => void, onMobileClick?: () => void, active?: boolean }) => {
   const location = useLocation();
-  const isActive = location.pathname === to;
+  const isActive = active ?? location.pathname === to;
   const hasBadge = badgeCount !== undefined && badgeCount > 0;
   
   return (
@@ -469,7 +469,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
 
   const chainNav = (close?: () => void) => (
     <>
-      {!isChainAdmin && <SidebarLink to="/super-admin" icon={Globe} label="Panel global" onMobileClick={close} />}
+      {!isChainAdmin && globalNav(close)}
       <div className="mt-4 rounded-2xl border border-gray-100 p-2" role="group" aria-label={`Restaurante ${chainInfo?.name || ''}`}>
       <div className="flex items-center gap-3 px-2 py-3 mb-1 border-b border-gray-100">
         <div className="w-10 h-10 shrink-0 rounded-xl overflow-hidden bg-gray-50 border border-gray-100 flex items-center justify-center">
@@ -499,23 +499,25 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
   );
 
   // Navegación del super admin en la plataforma (fuera de un restaurante)
-  const globalNav = (close?: () => void) => (
-    <div className="rounded-2xl border border-gray-100 p-2" role="group" aria-label="Gustati">
-      <div className="flex items-center gap-3 px-2 py-3 mb-1 border-b border-gray-100">
-        <img src={logoIso} alt="" className="w-8 h-8 shrink-0" />
-        <p className="font-bold text-lg text-gray-900 leading-tight">Gustati</p>
+  const globalNav = (close?: () => void) => {
+    const dentroDeRestaurante = !!chainIdFromPath || !!managedId;
+    return (
+      <div className="rounded-2xl border border-gray-100 p-2" role="group" aria-label="Admin Gustati">
+        <div className="px-3 py-3 mb-1 border-b border-gray-100">
+          <p className="font-bold text-lg text-gray-900 leading-tight">Admin Gustati</p>
+        </div>
+        <SidebarLink to="/super-admin" icon={BarChart3} label="Resultados" onMobileClick={close} />
+        <SidebarLink to="/super-admin/restaurants" icon={Store} label="Restaurantes" active={dentroDeRestaurante || undefined} onMobileClick={close} />
+        <SidebarLink to="/super-admin/settings" icon={Settings} label="Configuración" onMobileClick={close} />
       </div>
-      <SidebarLink to="/super-admin" icon={BarChart3} label="Resultados" onMobileClick={close} />
-      <SidebarLink to="/super-admin/restaurants" icon={Store} label="Restaurantes" onMobileClick={close} />
-      <SidebarLink to="/super-admin/settings" icon={Settings} label="Configuración" onMobileClick={close} />
-    </div>
-  );
+    );
+  };
 
   const renderNav = (close?: () => void) =>
     isSuper && !isChainAdmin && !managedId && !chainIdFromPath ? globalNav(close) :
     isSuper && chainIdFromPath && !managedId ? chainNav(close) : isSuper ? (
       <>
-        {!isChainAdmin && <SidebarLink to="/super-admin" icon={Globe} label="Panel global" onMobileClick={close} />}
+        {!isChainAdmin && globalNav(close)}
         {managedId && (
           <>
             <div className="px-4 py-2 mt-4 text-xs font-black text-gray-400 uppercase tracking-widest truncate">
