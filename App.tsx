@@ -465,8 +465,6 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
     </>
   );
 
-  // En el panel global del super admin hay un único enlace («Panel global»): se oculta la barra lateral y el contenido ocupa todo el ancho.
-  const sinBarra = isSuper && !isChainAdmin && !managedId && !chainIdFromPath;
   const menuCentral = !!restaurant?.chains?.menu_mode && restaurant.chains.menu_mode !== 'per_local';
 
   const chainNav = (close?: () => void) => (
@@ -500,7 +498,21 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
     </>
   );
 
+  // Navegación del super admin en la plataforma (fuera de un restaurante)
+  const globalNav = (close?: () => void) => (
+    <div className="rounded-2xl border border-gray-100 p-2" role="group" aria-label="Gustati">
+      <div className="flex items-center gap-3 px-2 py-3 mb-1 border-b border-gray-100">
+        <img src={logoIso} alt="" className="w-8 h-8 shrink-0" />
+        <p className="font-bold text-lg text-gray-900 leading-tight">Gustati</p>
+      </div>
+      <SidebarLink to="/super-admin" icon={BarChart3} label="Resultados" onMobileClick={close} />
+      <SidebarLink to="/super-admin/restaurants" icon={Store} label="Restaurantes" onMobileClick={close} />
+      <SidebarLink to="/super-admin/settings" icon={Settings} label="Configuración" onMobileClick={close} />
+    </div>
+  );
+
   const renderNav = (close?: () => void) =>
+    isSuper && !isChainAdmin && !managedId && !chainIdFromPath ? globalNav(close) :
     isSuper && chainIdFromPath && !managedId ? chainNav(close) : isSuper ? (
       <>
         {!isChainAdmin && <SidebarLink to="/super-admin" icon={Globe} label="Panel global" onMobileClick={close} />}
@@ -633,7 +645,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
       </aside>
 
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        {!sinBarra && <aside className="w-64 shrink-0 bg-white border-r border-gray-100 hidden md:flex flex-col p-6 overflow-y-auto">
+        <aside className="w-64 shrink-0 bg-white border-r border-gray-100 hidden md:flex flex-col p-6 overflow-y-auto">
           <div className="flex items-center justify-center space-x-3 mb-10 min-w-0">
             {restaurant?.logo_url ? (
               <div className="w-[100px] h-[100px] rounded-full overflow-hidden bg-gray-100 shrink-0 flex items-center justify-center border border-gray-100">
@@ -650,14 +662,14 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
             <LogOut size={20} />
             <span className="font-medium text-sm">Salir</span>
           </button>
-        </aside>}
+        </aside>
 
         <main className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden">
           <header className="relative shrink-0 bg-white border-b border-gray-100 px-4 md:px-8 py-4 z-40 flex items-center justify-between">
             <div className="flex items-center gap-3 md:gap-2">
               <button
                 onClick={() => setIsMobileMenuOpen(true)}
-                className={`${sinBarra ? 'hidden' : 'md:hidden'} p-2 hover:bg-gray-100 rounded-lg transition-colors`}
+                className="md:hidden p-2 hover:bg-gray-100 rounded-lg transition-colors"
                 aria-label="Abrir menú"
               >
                 <Menu size={24} className="text-gray-700" />
@@ -703,16 +715,6 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
               >
                 {oscuro ? <Sun size={20} /> : <Moon size={20} />}
               </button>
-              {sinBarra && (
-                <button
-                  onClick={handleLogout}
-                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors text-rose-600 hover:bg-rose-50"
-                  aria-label="Salir"
-                  title="Salir"
-                >
-                  <LogOut size={20} />
-                </button>
-              )}
               <div className="text-right hidden sm:block">
                 <p className="text-xs font-bold text-gray-800">{profile?.full_name}</p>
                 <p className="text-[10px] text-gray-400 uppercase font-black">{profile?.role}</p>
@@ -957,7 +959,9 @@ const App: React.FC = () => {
               <Routes>
                 {profile.role === 'super_admin' || isChainLevel(profile) ? (
                   <>
-                    <Route path="/super-admin" element={profile.role === 'super_admin' ? <SuperAdminPage /> : <Navigate to={`/super-admin/chain/${profile.chain_id}`} />} />
+                    <Route path="/super-admin" element={profile.role === 'super_admin' ? <SuperAdminPage view="resultados" /> : <Navigate to={`/super-admin/chain/${profile.chain_id}`} />} />
+                    <Route path="/super-admin/restaurants" element={profile.role === 'super_admin' ? <SuperAdminPage view="restaurantes" /> : <Navigate to={`/super-admin/chain/${profile.chain_id}`} />} />
+                    <Route path="/super-admin/settings" element={profile.role === 'super_admin' ? <SuperAdminPage view="configuracion" /> : <Navigate to={`/super-admin/chain/${profile.chain_id}`} />} />
                     <Route path="/super-admin/chain/:chainId/locals" element={<ChainDetailsPage view="locales" isSuper={profile.role === 'super_admin'} canEditLocals={profile.role === 'super_admin' || profile.role === 'chain_admin'} canManageUsers={profile.role === 'super_admin' || profile.role === 'chain_admin'} />} />
                     <Route path="/super-admin/chain/:chainId" element={<ChainDetailsPage isSuper={profile.role === 'super_admin'} canEditLocals={profile.role === 'super_admin' || profile.role === 'chain_admin'} canManageUsers={profile.role === 'super_admin' || profile.role === 'chain_admin'} />} />
                     {(profile.role === 'super_admin' || profile.role === 'chain_admin') && <Route path="/super-admin/chain/:chainId/users" element={<ChainUsersPage isSuper={profile.role === 'super_admin'} />} />}

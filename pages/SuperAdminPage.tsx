@@ -9,7 +9,7 @@ import PlatformFeePanel from '../components/PlatformFeePanel';
 import { resolveFeeTier, formatArs, formatFeePercent, PlatformFeeTier } from '../lib/platformFee';
 import './dashboard.css';
 
-const SuperAdminPage: React.FC = () => {
+const SuperAdminPage: React.FC<{ view?: 'resultados' | 'restaurantes' | 'configuracion' }> = ({ view = 'resultados' }) => {
   const navigate = useNavigate();
   const [restaurants, setRestaurants] = useState<(Chain & { locales: { id: string }[] })[]>([]);
   const [loading, setLoading] = useState(true);
@@ -21,8 +21,8 @@ const SuperAdminPage: React.FC = () => {
 
   useEffect(() => {
     fetchRestaurants();
-    cargarNegocio();
-  }, []);
+    if (view === 'resultados') cargarNegocio();
+  }, [view]);
 
   // Cobros pagados del año en curso (todos los locales) + tramos de comisión vigentes
   const cargarNegocio = async () => {
@@ -134,30 +134,34 @@ const SuperAdminPage: React.FC = () => {
 
       <header className="gd-head">
         <div>
-          <h1 className="gd-title">Panel Global</h1>
-          <p className="gd-muted">Control maestro de la red Gustati.app</p>
+          <h1 className="gd-title">{view === 'resultados' ? 'Resultados' : view === 'restaurantes' ? 'Restaurantes' : 'Configuración'}</h1>
+          <p className="gd-muted">
+            {view === 'resultados' ? 'Ventas y comisiones de toda la red Gustati.app' : view === 'restaurantes' ? 'Los restaurantes de la red Gustati.app' : 'Ajustes generales de la plataforma'}
+          </p>
         </div>
 
-        <div className="gd-actions">
-          <div className="gd-search">
-            <Search size={16} aria-hidden="true" />
-            <input
-              type="search"
-              className="gd-input"
-              aria-label="Buscar restaurante"
-              placeholder="Buscar restaurante"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+        {view === 'restaurantes' && (
+          <div className="gd-actions">
+            <div className="gd-search">
+              <Search size={16} aria-hidden="true" />
+              <input
+                type="search"
+                className="gd-input"
+                aria-label="Buscar restaurante"
+                placeholder="Buscar restaurante"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+            <button type="button" className="gd-btn gd-btn-primary" onClick={handleOpenNew}>
+              <Plus size={16} aria-hidden="true" />
+              Nuevo restaurante
+            </button>
           </div>
-          <button type="button" className="gd-btn gd-btn-primary" onClick={handleOpenNew}>
-            <Plus size={16} aria-hidden="true" />
-            Nuevo restaurante
-          </button>
-        </div>
+        )}
       </header>
 
-      <section className="gd-card" aria-label="Números del negocio" style={{ gap: 24 }}>
+      {view === 'resultados' && (<section className="gd-card" aria-label="Números del negocio" style={{ gap: 24 }}>
         <div className="gd-section-head" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <div>
             <h2 className="gd-heading">Números del negocio</h2>
@@ -232,14 +236,16 @@ const SuperAdminPage: React.FC = () => {
           <div><dt>Locales</dt><dd>{loading ? '-' : totalLocales}</dd></div>
           <div><dt>Versión de la plataforma</dt><dd>v1.4.2</dd></div>
         </dl>
-      </section>
+      </section>)}
 
+      {view === 'configuracion' && (
       <PlatformFeePanel
         chainId={null}
         editable
         title="Tramos globales de comisión"
         subtitle="Valen para todos los restaurantes, salvo los que tengan un acuerdo propio (se define en la ficha de cada restaurante). Todos los locales de un restaurante usan la misma comisión. Liquidación aparte; no se descuenta en MP."
       />
+      )}
 
       {error && (
         <div className="gd-banner" role="alert">
@@ -249,7 +255,7 @@ const SuperAdminPage: React.FC = () => {
         </div>
       )}
 
-      <section aria-labelledby="gd-restaurantes" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+      {view === 'restaurantes' && (<section aria-labelledby="gd-restaurantes" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         <div className="gd-section-head">
           <h2 id="gd-restaurantes" className="gd-heading">Restaurantes</h2>
           {!loading && <span className="gd-muted">{filteredRestaurants.length} {filteredRestaurants.length === 1 ? 'resultado' : 'resultados'}</span>}
@@ -293,7 +299,7 @@ const SuperAdminPage: React.FC = () => {
             {searchTerm ? 'Ningún restaurante coincide con la búsqueda.' : 'Aún no hay restaurantes. Crea el primero con «Nuevo restaurante».'}
           </p>
         )}
-      </section>
+      </section>)}
     </div>
   );
 };

@@ -128,7 +128,7 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
       return;
     }
     if (!removed || removed.length === 0) { setDeleteError('No se pudo borrar: no tienes permiso para hacerlo.'); return; }
-    if (toDelete.kind === 'chain') { navigate('/super-admin'); return; }
+    if (toDelete.kind === 'chain') { navigate('/super-admin/restaurants'); return; }
     setToDelete(null);
     load();
   };
@@ -280,7 +280,7 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
       )}
 
       <div className="flex items-center gap-6">
-        {isSuper && <button onClick={() => navigate('/super-admin')} className="p-4 bg-white border border-gray-100 rounded-2xl text-gray-400 hover:text-indigo-600 hover:shadow-lg transition-all">
+        {isSuper && <button onClick={() => navigate('/super-admin/restaurants')} className="p-4 bg-white border border-gray-100 rounded-2xl text-gray-400 hover:text-indigo-600 hover:shadow-lg transition-all">
           <ArrowLeft size={20} />
         </button>}
         <div className="flex items-center gap-4 min-w-0">
