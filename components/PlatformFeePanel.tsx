@@ -393,7 +393,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
                     {editable && (
                       <td>
                         <button type="button" className="gd-btn gd-btn-icon" style={{ color: '#e11d48' }} onClick={() => setQuitar(index)} aria-label={`Quitar tramo ${index + 1}`}>
-                          <Trash2 size={16} aria-hidden="true" />
+                          <Trash2 size={16} color="#e11d48" style={{ color: '#e11d48', stroke: '#e11d48' }} aria-hidden="true" />
                         </button>
                       </td>
                     )}
