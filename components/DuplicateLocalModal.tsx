@@ -15,7 +15,7 @@ interface Props {
 // se pide una dirección nueva y se elige qué más copiar.
 const DuplicateLocalModal: React.FC<Props> = ({ local, menuMode, onClose, onDone }) => {
   const perLocal = menuMode === 'per_local';
-  const [name, setName] = useState(local.name);
+  const [name, setName] = useState('');
   const [addr, setAddr] = useState<AddressValue>({ address: '', lat: null, lng: null, placeId: null });
   const [tables, setTables] = useState(true);
   const [menu, setMenu] = useState(true);
@@ -105,8 +105,8 @@ const DuplicateLocalModal: React.FC<Props> = ({ local, menuMode, onClose, onDone
             <AddressPicker value={addr} onChange={setAddr} inputClassName="w-full p-3 pl-11 pr-10 border border-gray-200 rounded-xl font-medium" />
           </div>
           <div>
-            <label className="block text-xs font-black text-gray-500 uppercase mb-1">Nombre</label>
-            <input value={name} onChange={e => setName(e.target.value)} required className="w-full p-3 border border-gray-200 rounded-xl font-medium" />
+            <label className="block text-xs font-black text-gray-500 uppercase mb-1">Nombre del local o franquicia</label>
+            <input value={name} onChange={e => setName(e.target.value)} placeholder={`${local.name} zona norte`} required className="w-full p-3 border border-gray-200 rounded-xl font-medium" />
           </div>
 
           <div>

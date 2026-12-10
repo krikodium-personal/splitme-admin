@@ -121,9 +121,12 @@ const AddressPicker: React.FC<Props> = ({ value, onChange, inputClassName, bias,
   return (
     <div className="space-y-3">
       <div className="relative">
-        <MapPin size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+        <svg viewBox="0 0 24 24" width="20" height="20" className="absolute left-4 top-1/2 -translate-y-1/2" aria-hidden="true">
+          <path fill="#EA4335" d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z" />
+          <circle cx="12" cy="9" r="2.6" fill="#fff" />
+        </svg>
         <input
-          required type="text" autoComplete="off" className={inputClassName} placeholder="Dirección"
+          required type="text" autoComplete="off" className={inputClassName} placeholder="Busca la dirección en Google Maps"
           value={value.address} onChange={e => escribir(e.target.value)}
           onFocus={() => sugerencias.length && setAbierto(true)} onBlur={() => window.setTimeout(() => setAbierto(false), 150)}
         />
@@ -146,6 +149,7 @@ const AddressPicker: React.FC<Props> = ({ value, onChange, inputClassName, bias,
           <p className="text-[10px] text-gray-400 font-medium mt-1 ml-1">Arrastra el punto si necesitas afinar la ubicación.</p>
         </div>
       )}
+      {!fallo && value.lat == null && <p className="text-[11px] text-gray-400 font-medium ml-1">Al escribir, la dirección se busca en Google Maps y verás la ubicación en un mapa.</p>}
       {fallo && <p className="text-[10px] text-amber-600 font-bold ml-1">La búsqueda de Google no está disponible; puedes escribir la dirección igual.</p>}
     </div>
   );

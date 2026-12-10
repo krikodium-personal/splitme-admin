@@ -17,6 +17,7 @@ interface NewRestaurantModalProps {
 const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose, onSuccess, initialData, chainId }) => {
   const esLocal = !!chainId;
   const [name, setName] = useState('');
+  const [cadenaNombre, setCadenaNombre] = useState('');
   const [addr, setAddr] = useState<AddressValue>({ address: '', lat: null, lng: null, placeId: null });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -32,13 +33,14 @@ const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose
         setPreviewUrl(initialData.logo_url || null);
       } else {
         setName('');
+        setCadenaNombre('');
         setAddr({ address: '', lat: null, lng: null, placeId: null });
         setPreviewUrl(null);
-        // Un local nuevo parte del nombre y el logo del restaurante (se pueden cambiar)
+        // Un local nuevo parte del logo del restaurante (se puede cambiar); el nombre lo escribe quien lo crea
         if (chainId) {
           (supabase as any).from('chains').select('name, logo_url').eq('id', chainId).single().then(({ data }: any) => {
             if (!data) return;
-            setName(prev => prev || data.name || '');
+            setCadenaNombre(data.name || '');
             setPreviewUrl(prev => prev || data.logo_url || null);
           });
         }
@@ -165,10 +167,10 @@ const NewRestaurantModal: React.FC<NewRestaurantModalProps> = ({ isOpen, onClose
 
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black uppercase text-gray-400 tracking-widest ml-1">{esLocal ? 'Nombre del local' : 'Nombre comercial'}</label>
+              <label className="text-[10px] font-black uppercase text-gray-400 tracking-widest ml-1">{esLocal ? 'Nombre del local o franquicia' : 'Nombre comercial'}</label>
               <div className="relative">
                 <Store size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input required type="text" className="w-full bg-gray-50 border-2 border-transparent rounded-2xl py-4 pl-12 pr-4 text-gray-900 font-bold outline-none focus:ring-2 focus:ring-indigo-500 transition-all" placeholder="Nombre" value={name} onChange={(e) => setName(e.target.value)} />
+                <input required type="text" className="w-full bg-gray-50 border-2 border-transparent rounded-2xl py-4 pl-12 pr-4 text-gray-900 font-bold outline-none focus:ring-2 focus:ring-indigo-500 transition-all" placeholder={esLocal && cadenaNombre ? `${cadenaNombre} zona norte` : 'Nombre'} value={name} onChange={(e) => setName(e.target.value)} />
               </div>
             </div>
 
