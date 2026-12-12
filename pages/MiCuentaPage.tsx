@@ -181,7 +181,7 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
       cambios.logo_url = supabase.storage.from('logos').getPublicUrl(nombre).data.publicUrl;
     }
     const r1 = await db.from('chains').update(cambios).eq('id', chain.id);
-    const r2 = r1.error ? r1 : await db.from('chain_fiscal').upsert({ chain_id: chain.id, legal_name: legal.trim() || null, country: pais, cuit: pais === 'AR' ? soloDigitosCuit(cuit) || null : null, tax_id: pais === 'AR' ? null : taxId.trim() || null, ...Object.fromEntries(DOM.map(d => [d.key, dom[d.key].trim() || null])), updated_at: new Date().toISOString() }, { onConflict: 'chain_id' });
+    const r2 = r1.error ? r1 : await db.from('chain_fiscal').upsert({ chain_id: chain.id, legal_name: legal.trim() || null, ...(isSuper ? { country: pais } : {}), cuit: pais === 'AR' ? soloDigitosCuit(cuit) || null : null, tax_id: pais === 'AR' ? null : taxId.trim() || null, ...Object.fromEntries(DOM.map(d => [d.key, dom[d.key].trim() || null])), updated_at: new Date().toISOString() }, { onConflict: 'chain_id' });
     const error = r2.error;
     setSaving(false);
     if (error) { setMsgDatos({ type: 'error', text: error.message || 'No se pudieron guardar los cambios.' }); return; }
@@ -294,8 +294,16 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
           {campo('Nombre del restaurante', name, setName, '', 'mc-nombre')}
           {campo('Razón social', legal, setLegal, 'Nombre legal de la empresa')}
-          <SearchSelect label="País de la empresa" value={nombrePais(pais)} options={PAISES.map(p => p.nombre)} placeholder="Busca el país"
-            onChange={v => { const c = codigoPais(v); if (!c || c === pais) return; setPais(c); setDom(x => ({ ...x, province: '', locality: '', postal_code: '' })); }} />
+          {isSuper ? (
+            <SearchSelect label="País de la empresa" value={nombrePais(pais)} options={PAISES.map(p => p.nombre)} placeholder="Busca el país"
+              onChange={v => { const c = codigoPais(v); if (!c || c === pais) return; setPais(c); setDom(x => ({ ...x, province: '', locality: '', postal_code: '' })); }} />
+          ) : (
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span className="gd-muted">País de la empresa</span>
+              <input className="gd-input" value={nombrePais(pais)} readOnly aria-describedby="mc-pais-msg" />
+              <span id="mc-pais-msg" className="gd-muted">Define la moneda en la que pagas. Para cambiarlo, escríbele al equipo de Gustati.</span>
+            </label>
+          )}
           {pais === 'AR' ? (
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span className="gd-muted">CUIT</span>

@@ -250,3 +250,7 @@ alter table public.ai_credit_packages add column if not exists price_usd numeric
 -- Paquetes en pesos al dólar oficial vendedor BNA del 11/12/2026 (ARS 1.655), redondeado:
 -- 5.000 → 8.500 · 15.000 → 25.000 · 50.000 → 83.000 · 150.000 → 248.000 (US$ 5 / 15 / 50 / 150 quedan en price_usd).
 -- Planes en dólares: Esencial US$ 18, Completo y Cadena US$ 30 por local.
+
+-- 9. (migraciones pais_empresa_solo_super_admin y pais_empresa_guard_claims_vacios)
+-- Trigger private.chain_fiscal_country_guard en chain_fiscal: un usuario con sesión que no es super admin
+-- no cambia el país (al crear queda AR; al editar se conserva). service_role y SQL directo, sin restricción.
