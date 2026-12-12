@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../supabase';
 import { CURRENT_RESTAURANT } from '../types';
+import PlanFeatureNotice from '../components/PlanFeatureNotice';
 
 interface Review {
   id: string;
@@ -243,6 +244,7 @@ const FeedbackPage: React.FC = () => {
 
   return (
     <div className="space-y-10 animate-in fade-in duration-700 pb-20">
+      <PlanFeatureNotice chainId={CURRENT_RESTAURANT?.chain_id} feature="surveys" />
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
           <h1 className="text-4xl font-black text-gray-900 tracking-tighter">Análisis de Calidad</h1>

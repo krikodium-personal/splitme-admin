@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '../supabase';
 import { getMenuScope, menuOwnerOr, contentOwnerOr, contentOwnerFields, appliesToLocal } from '../lib/menuScope';
 import LocalesScopeModal, { LocalOption } from '../components/LocalesScopeModal';
+import PlanFeatureNotice from '../components/PlanFeatureNotice';
 import { Trash2, Plus, Eye, EyeOff, Loader2, X, Pencil, Search, Percent, AlertTriangle, CalendarDays, Clock, Receipt, MapPin } from 'lucide-react';
 
 type PromoType = 'nxm' | 'percent' | 'fixed_price' | 'amount_off' | 'second_unit' | 'bill_tiers';
@@ -781,6 +782,7 @@ const PromotionsPage: React.FC = () => {
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
+      <PlanFeatureNotice chainId={scope?.chainId} feature="promotions" />
       {showScope && (
         <LocalesScopeModal
           title="Promoción del restaurante"

@@ -75,6 +75,8 @@ const PlatformAccountPanel: React.FC = () => {
       volume_discounts: textoADescuentos(p.discountsText),
       annual_discount_pct: Math.min(99, Math.max(0, Number(p.annual_discount_pct) || 0)),
       includes_payments: p.includes_payments !== false,
+      includes_promotions: p.includes_promotions !== false,
+      includes_surveys: p.includes_surveys !== false,
       price_note: (p.price_note || '').trim() || null,
     }));
     const { error } = await db.from('plans').upsert(filas);
@@ -179,6 +181,8 @@ const PlatformAccountPanel: React.FC = () => {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
                 <label style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 44 }}><input type="checkbox" checked={p.per_location !== false} onChange={e => upd(setPlans, i, { per_location: e.target.checked })} /> El precio es por local</label>
                 <label style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 44 }}><input type="checkbox" checked={p.includes_payments !== false} onChange={e => upd(setPlans, i, { includes_payments: e.target.checked })} /> Incluye pagos en la mesa (cobra comisión)</label>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 44 }}><input type="checkbox" checked={p.includes_promotions !== false} onChange={e => upd(setPlans, i, { includes_promotions: e.target.checked })} /> Incluye promociones</label>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 44 }}><input type="checkbox" checked={p.includes_surveys !== false} onChange={e => upd(setPlans, i, { includes_surveys: e.target.checked })} /> Incluye encuesta a comensales</label>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={p.active !== false} onChange={e => upd(setPlans, i, { active: e.target.checked })} /> Disponible para asignar</label>
@@ -189,7 +193,7 @@ const PlatformAccountPanel: React.FC = () => {
           {plans.length === 0 && <p className="gd-muted">Todavía no hay planes.</p>}
           <Aviso m={msgPlans} />
           <div className="gd-fee-actions">
-            <button type="button" className="gd-btn" onClick={() => setPlans(p => [...p, { name: '', currency: 'ARS', active: true, featuresText: '', discountsText: '', per_location: true, includes_payments: true, included_credits: 0, min_locations: 1, annual_discount_pct: 0 }])}><Plus size={16} aria-hidden="true" /> Plan</button>
+            <button type="button" className="gd-btn" onClick={() => setPlans(p => [...p, { name: '', currency: 'ARS', active: true, featuresText: '', discountsText: '', per_location: true, includes_payments: true, includes_promotions: true, includes_surveys: true, included_credits: 0, min_locations: 1, annual_discount_pct: 0 }])}><Plus size={16} aria-hidden="true" /> Plan</button>
             <button type="button" className="gd-btn gd-btn-primary gd-push" onClick={savePlans} disabled={busy === 'plans'}>{busy === 'plans' ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />} Guardar planes</button>
           </div>
         </section>
