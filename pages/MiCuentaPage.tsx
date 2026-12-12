@@ -6,6 +6,7 @@ import { errorCuit, formatearCuit, soloDigitosCuit } from '../lib/cuit';
 import { PROVINCIAS, provinciaId, cargarLocalidades, cargarCodigosPostales, codigosDeLocalidad, type CodigoPostal } from '../lib/argentina';
 import SearchSelect from '../components/SearchSelect';
 import { precioPlan } from '../lib/planPricing';
+import { PAISES, nombrePais, codigoPais, monedaDePais } from '../lib/paises';
 import './dashboard.css';
 
 const db: any = supabase;
@@ -54,6 +55,9 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
   const [legal, setLegal] = useState('');
   const [cuit, setCuit] = useState('');
   const [cuitTocado, setCuitTocado] = useState(false);
+  const [pais, setPais] = useState('AR');
+  const [paisCuenta, setPaisCuenta] = useState('AR'); // el guardado: define la moneda de cobro
+  const [taxId, setTaxId] = useState('');
   const [localidades, setLocalidades] = useState<string[]>([]);
   const [cargandoLoc, setCargandoLoc] = useState(false);
   const [errorLoc, setErrorLoc] = useState(false);
@@ -78,6 +82,11 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
   const [msgCred, setMsgCred] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [savingCred, setSavingCred] = useState(false);
 
+  const moneda = monedaDePais(paisCuenta);
+  // Plan con el precio en la moneda de la empresa.
+  const planEn = (p: any) => (p ? { ...p, currency: moneda, price_monthly: moneda === 'USD' ? p.price_monthly_usd : p.price_monthly } : p);
+  const precioPaquete = (p: any) => (moneda === 'USD' ? p.price_usd : p.price);
+
   const load = async () => {
     if (!chainId) return;
     // El resumen vence lotes y otorga los créditos incluidos del mes antes de leer saldo y movimientos.
@@ -98,6 +107,9 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
       setName(c.data.name || '');
       setLegal(f.data?.legal_name || '');
       setCuit(formatearCuit(f.data?.cuit || ''));
+      setPais(f.data?.country || 'AR');
+      setPaisCuenta(f.data?.country || 'AR');
+      setTaxId(f.data?.tax_id || '');
       setDom(Object.fromEntries(DOM.map(d => [d.key, f.data?.[d.key] || ''])) as Record<DomKey, string>);
       setUrls({ instagram: c.data.instagram_url || '', tiktok: c.data.tiktok_url || '', facebook: c.data.facebook_url || '', youtube: c.data.youtube_url || '', website: c.data.website_url || '' });
       setScope((c.data.social_scope || {}) as Scope);
@@ -113,7 +125,7 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
 
   // Localidades de la provincia elegida (Georef, datos.gob.ar)
   useEffect(() => {
-    const id = provinciaId(dom.province);
+    const id = pais === 'AR' ? provinciaId(dom.province) : null;
     setErrorLoc(false);
     if (!id) { setLocalidades([]); setCodigos([]); return; }
     let vivo = true;
@@ -121,7 +133,7 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
     setCargandoLoc(true);
     cargarLocalidades(id).then(l => { if (vivo) setLocalidades(l); }).catch(() => { if (vivo) { setLocalidades([]); setErrorLoc(true); } }).finally(() => { if (vivo) setCargandoLoc(false); });
     return () => { vivo = false; };
-  }, [dom.province]);
+  }, [dom.province, pais]);
 
   // Códigos postales: los de la localidad elegida primero; el resto de la provincia al buscar
   const cpSugeridos = useMemo(() => Array.from(new Set(codigosDeLocalidad(codigos, dom.locality).map(c => c.cp))), [codigos, dom.locality]);
@@ -154,7 +166,7 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
   const guardarDatos = async () => {
     if (!chain) return;
     if (!name.trim()) { setMsgDatos({ type: 'error', text: 'El nombre no puede quedar vacío.' }); return; }
-    const eCuit = errorCuit(cuit);
+    const eCuit = pais === 'AR' ? errorCuit(cuit) : null;
     if (eCuit) { setCuitTocado(true); setMsgDatos({ type: 'error', text: eCuit }); return; }
     setSaving(true); setMsgDatos(null);
     const cambios: Record<string, any> = {
@@ -169,7 +181,7 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
       cambios.logo_url = supabase.storage.from('logos').getPublicUrl(nombre).data.publicUrl;
     }
     const r1 = await db.from('chains').update(cambios).eq('id', chain.id);
-    const r2 = r1.error ? r1 : await db.from('chain_fiscal').upsert({ chain_id: chain.id, legal_name: legal.trim() || null, cuit: soloDigitosCuit(cuit) || null, ...Object.fromEntries(DOM.map(d => [d.key, dom[d.key].trim() || null])), updated_at: new Date().toISOString() }, { onConflict: 'chain_id' });
+    const r2 = r1.error ? r1 : await db.from('chain_fiscal').upsert({ chain_id: chain.id, legal_name: legal.trim() || null, country: pais, cuit: pais === 'AR' ? soloDigitosCuit(cuit) || null : null, tax_id: pais === 'AR' ? null : taxId.trim() || null, ...Object.fromEntries(DOM.map(d => [d.key, dom[d.key].trim() || null])), updated_at: new Date().toISOString() }, { onConflict: 'chain_id' });
     const error = r2.error;
     setSaving(false);
     if (error) { setMsgDatos({ type: 'error', text: error.message || 'No se pudieron guardar los cambios.' }); return; }
@@ -282,7 +294,10 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
           {campo('Nombre del restaurante', name, setName, '', 'mc-nombre')}
           {campo('Razón social', legal, setLegal, 'Nombre legal de la empresa')}
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <SearchSelect label="País de la empresa" value={nombrePais(pais)} options={PAISES.map(p => p.nombre)} placeholder="Busca el país"
+            onChange={v => { const c = codigoPais(v); if (!c || c === pais) return; setPais(c); setDom(x => ({ ...x, province: '', locality: '', postal_code: '' })); }} />
+          {pais === 'AR' ? (
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span className="gd-muted">CUIT</span>
             <input className="gd-input" inputMode="numeric" autoComplete="off" placeholder="30-12345678-9" maxLength={13} value={cuit}
               aria-invalid={cuitTocado && !!errorCuit(cuit)} aria-describedby="mc-cuit-msg"
@@ -291,6 +306,7 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
               {cuitTocado && errorCuit(cuit) ? errorCuit(cuit) : 'Solo números; los guiones se agregan solos.'}
             </span>
           </label>
+          ) : campo('Identificación fiscal', taxId, setTaxId, 'Número de registro de la empresa')}
         </div>
 
         <div>
@@ -299,6 +315,12 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
           {DOM.map(d => {
             const caja = { flex: `1 1 ${d.width}px`, minWidth: Math.min(d.width, 160) } as React.CSSProperties;
+            if (pais !== 'AR' && (d.key === 'province' || d.key === 'locality' || d.key === 'postal_code')) return (
+              <label key={d.key} style={{ display: 'flex', flexDirection: 'column', gap: 6, ...caja }}>
+                <span className="gd-muted">{d.key === 'province' ? 'Provincia, estado o región' : d.key === 'locality' ? 'Ciudad' : 'Código postal'}</span>
+                <input className="gd-input" value={dom[d.key]} onChange={e => setDom(v => ({ ...v, [d.key]: e.target.value }))} />
+              </label>
+            );
             if (d.key === 'province') return (
               <SearchSelect key={d.key} label={d.label} style={caja} value={dom.province} options={PROVINCIAS.map(p => p.nombre)} placeholder="Elige la provincia"
                 onChange={v => setDom(x => ({ ...x, province: v, locality: v === x.province ? x.locality : '', postal_code: v === x.province ? x.postal_code : '' }))} />
@@ -322,7 +344,8 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
             );
           })}
         </div>
-        <p className="gd-muted" style={{ fontSize: 12, margin: '8px 0 0' }}>Las sugerencias de código postal vienen de GeoNames (CC BY 4.0) y pueden no estar completas: revísalas. Localidades: Georef, datos.gob.ar.</p>
+        {pais === 'AR' && <p className="gd-muted" style={{ fontSize: 12, margin: '8px 0 0' }}>Las sugerencias de código postal vienen de GeoNames (CC BY 4.0) y pueden no estar completas: revísalas. Localidades: Georef, datos.gob.ar.</p>}
+        <p className="gd-muted" style={{ margin: '4px 0 0' }}>{pais === 'AR' ? 'Empresa de Argentina: el plan y los créditos de IA se cobran en pesos.' : 'Empresa fuera de Argentina: el plan y los créditos de IA se cobran en dólares.'}</p>
 
         <div>
           <h3 style={{ fontWeight: 500, margin: '8px 0 4px' }}>Redes sociales y sitio web</h3>
@@ -372,23 +395,23 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
             <p className="gd-display">{planActual.name}</p>
             {planActual.description && <p className="gd-muted">{planActual.description}</p>}
             {(() => {
-              const pr = precioPlan(planActual, locales);
+              const pr = precioPlan(planEn(planActual), locales);
               const nota = planActual.price_note ? ` ${planActual.price_note}` : '';
               const porLocal = planActual.per_location !== false;
               return (
                 <>
                   <p>
-                    {pr.aConvenir || pr.mensual == null ? <strong>Precio a convenir</strong> : <strong>{money(pr.mensual, planActual.currency)}{nota} / mes</strong>}
+                    {pr.aConvenir || pr.mensual == null ? <strong>Precio a convenir</strong> : <strong>{money(pr.mensual, moneda)}{nota} / mes</strong>}
                     {cuenta?.plan_since && <span className="gd-muted"> · desde {new Date(cuenta.plan_since + 'T00:00:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>}
                   </p>
                   {!pr.aConvenir && pr.porLocal != null && porLocal && (
                     <p className="gd-muted">
-                      {pr.locales} {pr.locales === 1 ? 'local' : 'locales'} × {money(pr.porLocal, planActual.currency)}
+                      {pr.locales} {pr.locales === 1 ? 'local' : 'locales'} × {money(pr.porLocal, moneda)}
                       {pr.descuentoPct > 0 ? ` (${num(pr.descuentoPct)}% de descuento por cantidad de locales)` : ''}
                       {pr.locales > locales ? ` · el plan se cobra desde ${pr.locales} locales` : ''}
                     </p>
                   )}
-                  {pr.anual != null && <p className="gd-muted">Pagando el año por adelantado: {money(pr.anual, planActual.currency)}{nota} ({num(planActual.annual_discount_pct)}% de descuento).</p>}
+                  {pr.anual != null && <p className="gd-muted">Pagando el año por adelantado: {money(pr.anual, moneda)}{nota} ({num(planActual.annual_discount_pct)}% de descuento).</p>}
                   {pr.creditosMes > 0 && <p className="gd-muted">Incluye {num(pr.creditosMes, 0)} créditos de IA por mes{porLocal && locales > 1 ? ` (${num(planActual.included_credits, 0)} por local)` : ''}.</p>}
                 </>
               );
@@ -407,8 +430,8 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
               <select className="gd-input" value={planSel} onChange={e => setPlanSel(e.target.value)}>
                 <option value="">Sin plan</option>
                 {plans.map(p => {
-                  const pr = precioPlan(p, locales);
-                  return <option key={p.id} value={p.id}>{p.name} · {pr.mensual == null ? 'a convenir' : `${money(pr.mensual, p.currency)} / mes`}</option>;
+                  const pr = precioPlan(planEn(p), locales);
+                  return <option key={p.id} value={p.id}>{p.name} · {pr.mensual == null ? 'a convenir' : `${money(pr.mensual, moneda)} / mes`}</option>;
                 })}
               </select>
             </label>
@@ -469,20 +492,19 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
                   <p style={{ fontWeight: 500 }}>{p.name}</p>
                   <p className="gd-display" style={{ fontSize: 24 }}>{num(p.credits, 0)} <span className="gd-muted" style={{ fontSize: 14 }}>créditos</span></p>
                   <p>
-                    {money(p.price, p.currency)} + IVA
-                    {String(p.currency).toUpperCase() === 'USD' && Number(resumen?.usd_ars_rate) > 0 && (
-                      <span className="gd-muted"> · {money(Number(p.price) * Number(resumen.usd_ars_rate), 'ARS')}</span>
-                    )}
+                    {precioPaquete(p) == null ? <span className="gd-muted">Sin precio en {moneda === 'USD' ? 'dólares' : 'pesos'}</span> : <>{money(precioPaquete(p), moneda)}{moneda === 'ARS' ? ' + IVA' : ''}</>}
                   </p>
-                  <button type="button" className="gd-btn gd-btn-primary" onClick={() => comprar(p)} disabled={!!comprando}>
-                    {comprando === p.id ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null} Comprar
-                  </button>
+                  {moneda === 'ARS' && (
+                    <button type="button" className="gd-btn gd-btn-primary" onClick={() => comprar(p)} disabled={!!comprando || !(Number(p.price) > 0)}>
+                      {comprando === p.id ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null} Comprar
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
           )}
           <p className="gd-muted" style={{ marginTop: 8 }}>
-            El pago se hace con Mercado Pago, en pesos al tipo de cambio del día. Los créditos comprados vencen a los {num(resumen?.purchased_expiry_months ?? 12, 0)} meses; los incluidos del plan, a fin de cada mes. Siempre se usan primero los incluidos.
+            {moneda === 'ARS' ? 'El pago se hace con Mercado Pago, en pesos.' : 'Para empresas fuera de Argentina, el pago en dólares todavía no está disponible online: escríbele al equipo de Gustati y te cargamos los créditos.'} Los créditos comprados vencen a los {num(resumen?.purchased_expiry_months ?? 12, 0)} meses; los incluidos del plan, a fin de cada mes. Siempre se usan primero los incluidos.
           </p>
           <Msg m={msgCompra} />
         </div>

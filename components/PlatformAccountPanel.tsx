@@ -65,7 +65,8 @@ const PlatformAccountPanel: React.FC = () => {
       ...(p.id ? { id: p.id } : {}),
       name: p.name.trim(), description: (p.description || '').trim() || null,
       price_monthly: p.price_monthly === '' || p.price_monthly == null ? null : Number(p.price_monthly),
-      currency: (p.currency || 'ARS').toUpperCase(), active: p.active !== false, sort_order: i,
+      price_monthly_usd: p.price_monthly_usd === '' || p.price_monthly_usd == null ? null : Number(p.price_monthly_usd),
+      currency: 'ARS', active: p.active !== false, sort_order: i,
       features: String(p.featuresText || '').split('\n').map((s: string) => s.trim()).filter(Boolean),
       included_credits: entero(p.included_credits) ?? 0,
       per_location: p.per_location !== false,
@@ -89,7 +90,8 @@ const PlatformAccountPanel: React.FC = () => {
     const filas = packs.map((p, i) => ({
       ...(p.id ? { id: p.id } : {}),
       name: p.name.trim(), credits: Number(p.credits), price: Number(p.price) || 0,
-      currency: (p.currency || 'ARS').toUpperCase(), active: p.active !== false, sort_order: i,
+      price_usd: p.price_usd === '' || p.price_usd == null ? null : Number(p.price_usd),
+      currency: 'ARS', active: p.active !== false, sort_order: i,
     }));
     const { error } = await db.from('ai_credit_packages').upsert(filas);
     setBusy(null);
@@ -105,7 +107,6 @@ const PlatformAccountPanel: React.FC = () => {
       mode: settings.mode, tokens_per_credit: Math.max(1, Math.round(Number(settings.tokens_per_credit) || 1000)),
       cost_markup_pct: Math.max(0, Number(settings.cost_markup_pct) || 0),
       credit_usd_value: Number(settings.credit_usd_value) > 0 ? Number(settings.credit_usd_value) : 0.001,
-      usd_ars_rate: Number(settings.usd_ars_rate) > 0 ? Number(settings.usd_ars_rate) : null,
       purchased_expiry_months: Math.max(1, Math.round(Number(settings.purchased_expiry_months) || 12)),
       low_balance_threshold: Math.max(0, Number(settings.low_balance_threshold) || 0),
       updated_at: new Date().toISOString(),
@@ -162,8 +163,8 @@ const PlatformAccountPanel: React.FC = () => {
             <div key={p.id || `n${i}`} style={{ border: '1px solid var(--gd-line)', borderRadius: 12, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
                 <Campo label="Nombre"><input className="gd-input" value={p.name || ''} onChange={e => upd(setPlans, i, { name: e.target.value })} /></Campo>
-                <Campo label="Precio mensual" width={160}><input className="gd-input" type="number" min={0} value={p.price_monthly ?? ''} onChange={e => upd(setPlans, i, { price_monthly: e.target.value })} placeholder="A convenir" /></Campo>
-                <Campo label="Moneda" width={90}><input className="gd-input" maxLength={3} value={p.currency || 'ARS'} onChange={e => upd(setPlans, i, { currency: e.target.value })} /></Campo>
+                <Campo label="Precio mensual en pesos" width={180}><input className="gd-input" type="number" min={0} value={p.price_monthly ?? ''} onChange={e => upd(setPlans, i, { price_monthly: e.target.value })} placeholder="A convenir" /></Campo>
+                <Campo label="En dólares (exterior)" width={170}><input className="gd-input" type="number" min={0} step="0.01" value={p.price_monthly_usd ?? ''} onChange={e => upd(setPlans, i, { price_monthly_usd: e.target.value })} placeholder="A convenir" /></Campo>
               </div>
               <Campo label="Descripción"><input className="gd-input" value={p.description || ''} onChange={e => upd(setPlans, i, { description: e.target.value })} /></Campo>
               <Campo label="Qué incluye (una línea por ítem)"><textarea className="gd-input" rows={3} value={p.featuresText || ''} onChange={e => upd(setPlans, i, { featuresText: e.target.value })} /></Campo>
@@ -202,8 +203,8 @@ const PlatformAccountPanel: React.FC = () => {
             <div key={p.id || `n${i}`} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
               <Campo label="Nombre"><input className="gd-input" value={p.name || ''} onChange={e => upd(setPacks, i, { name: e.target.value })} /></Campo>
               <Campo label="Créditos" width={130}><input className="gd-input" type="number" min={1} value={p.credits ?? ''} onChange={e => upd(setPacks, i, { credits: e.target.value })} /></Campo>
-              <Campo label="Precio" width={130}><input className="gd-input" type="number" min={0} value={p.price ?? ''} onChange={e => upd(setPacks, i, { price: e.target.value })} /></Campo>
-              <Campo label="Moneda" width={80}><input className="gd-input" maxLength={3} value={p.currency || 'ARS'} onChange={e => upd(setPacks, i, { currency: e.target.value })} /></Campo>
+              <Campo label="Precio en pesos" width={140}><input className="gd-input" type="number" min={0} value={p.price ?? ''} onChange={e => upd(setPacks, i, { price: e.target.value })} /></Campo>
+              <Campo label="En dólares (exterior)" width={160}><input className="gd-input" type="number" min={0} step="0.01" value={p.price_usd ?? ''} onChange={e => upd(setPacks, i, { price_usd: e.target.value })} /></Campo>
               <label style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 44 }}><input type="checkbox" checked={p.active !== false} onChange={e => upd(setPacks, i, { active: e.target.checked })} /> Activo</label>
               <button type="button" className="gd-btn gd-btn-icon" onClick={() => setQuitar({ tipo: 'pack', i })} aria-label={`Eliminar paquete ${p.name || i + 1}`}><Trash2 size={16} color="#e11d48" aria-hidden="true" /></button>
             </div>
@@ -239,11 +240,10 @@ const PlatformAccountPanel: React.FC = () => {
 
             <h3 style={{ fontWeight: 500, margin: '8px 0 0' }}>Venta de paquetes</h3>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-              <Campo label="Tipo de cambio (ARS por US$)" width={220}><input className="gd-input" type="number" min={0} step="0.01" value={settings.usd_ars_rate ?? ''} onChange={e => setSettings({ ...settings, usd_ars_rate: e.target.value })} placeholder="Sin cargar" /></Campo>
               <Campo label="Los créditos comprados vencen a los (meses)" width={300}><input className="gd-input" type="number" min={1} value={settings.purchased_expiry_months ?? 12} onChange={e => setSettings({ ...settings, purchased_expiry_months: e.target.value })} /></Campo>
               <Campo label="Aviso de saldo bajo (créditos)" width={220}><input className="gd-input" type="number" min={0} value={settings.low_balance_threshold ?? 500} onChange={e => setSettings({ ...settings, low_balance_threshold: e.target.value })} /></Campo>
             </div>
-            <p className="gd-muted">Los paquetes en US$ se cobran en pesos con este tipo de cambio. Sin tipo de cambio, el botón «Comprar» avisa que falta. Actualízalo cuando cambie.</p>
+            <p className="gd-muted">Cada empresa paga en la moneda de su país: las de Argentina, en pesos con Mercado Pago; las del exterior, en dólares (por ahora se les cargan los créditos a mano).</p>
 
             <h3 style={{ fontWeight: 500, margin: '8px 0 0' }}>Precios del proveedor de IA (US$ por millón de tokens)</h3>
             <p className="gd-muted">Sirven para calcular el costo real en modo «según el costo». Cámbialos si el proveedor ajusta sus precios. Los de caché son una estimación.</p>

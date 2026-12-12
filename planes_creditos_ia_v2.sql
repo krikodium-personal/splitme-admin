@@ -241,3 +241,12 @@ revoke all on public.ai_credit_lots from anon;
 revoke all on public.ai_credit_purchases from anon;
 revoke insert, update, delete on public.ai_credit_lots from authenticated;
 revoke insert, update, delete on public.ai_credit_purchases from authenticated;
+
+-- 8. (migración moneda_por_pais_empresa) País de la empresa = moneda de cobro: AR en pesos, resto en dólares.
+alter table public.chain_fiscal add column if not exists country text not null default 'AR' check (country ~ '^[A-Z]{2}$');
+alter table public.chain_fiscal add column if not exists tax_id text;
+alter table public.plans add column if not exists price_monthly_usd numeric check (price_monthly_usd is null or price_monthly_usd >= 0);
+alter table public.ai_credit_packages add column if not exists price_usd numeric check (price_usd is null or price_usd >= 0);
+-- Paquetes en pesos al dólar oficial vendedor BNA del 11/12/2026 (ARS 1.655), redondeado:
+-- 5.000 → 8.500 · 15.000 → 25.000 · 50.000 → 83.000 · 150.000 → 248.000 (US$ 5 / 15 / 50 / 150 quedan en price_usd).
+-- Planes en dólares: Esencial US$ 18, Completo y Cadena US$ 30 por local.

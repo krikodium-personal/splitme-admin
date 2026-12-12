@@ -1,7 +1,8 @@
 // Compra de un paquete de créditos de IA: crea la compra pendiente y una preferencia de
 // Checkout Pro en la cuenta de Mercado Pago de Gustati (no la del restaurante).
 // Secretos: MERCADOPAGO_PLATFORM_ACCESS_TOKEN (producción) o, si falta, MERCADOPAGO_PLATFORM_TEST_ACCESS_TOKEN (pruebas).
-// Los paquetes en US$ se cobran en pesos con ai_settings.usd_ars_rate.
+// Moneda según el país de la empresa (chain_fiscal.country): Argentina paga en pesos (price);
+// el resto, en dólares (price_usd), que todavía no tiene medio de pago online.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -31,7 +32,7 @@ Deno.serve(async (req) => {
     // Permiso: el resumen de la cuenta solo responde a quien administra la cadena.
     const user = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
     const { data: who } = await user.auth.getUser();
-    const { data: resumen, error: ePerm } = await user.rpc("ai_account_summary", { p_chain: chainId });
+    const { error: ePerm } = await user.rpc("ai_account_summary", { p_chain: chainId });
     if (ePerm || !who?.user) return json({ error: "sin_permiso", mensaje: "No tienes acceso a este restaurante." }, 403);
 
     const prodToken = Deno.env.get("MERCADOPAGO_PLATFORM_ACCESS_TOKEN")?.trim();
@@ -44,12 +45,12 @@ Deno.serve(async (req) => {
     const { data: pack } = await admin.from("ai_credit_packages").select("*").eq("id", packageId).eq("active", true).maybeSingle();
     if (!pack) return json({ error: "paquete", mensaje: "Ese paquete ya no está disponible." }, 404);
 
-    const moneda = String(pack.currency || "ARS").toUpperCase();
-    const tasa = Number((resumen as Record<string, unknown>)?.usd_ars_rate ?? 0);
-    if (moneda !== "ARS" && moneda !== "USD") return json({ error: "moneda", mensaje: "Moneda del paquete no admitida." }, 400);
-    if (moneda === "USD" && !(tasa > 0)) return json({ error: "sin_tasa", mensaje: "Falta el tipo de cambio para cobrar en pesos. Avísale al equipo de Gustati." }, 503);
-    const ars = Math.round(Number(pack.price) * (moneda === "USD" ? tasa : 1) * 100) / 100;
-    if (!(ars > 0)) return json({ error: "precio", mensaje: "El paquete no tiene precio." }, 400);
+    const { data: fiscal } = await admin.from("chain_fiscal").select("country").eq("chain_id", chainId).maybeSingle();
+    const pais = String(fiscal?.country || "AR").toUpperCase();
+    if (pais !== "AR") return json({ error: "exterior", mensaje: "El pago online en dólares todavía no está disponible. Escríbele al equipo de Gustati para recargar créditos." }, 503);
+    const moneda = "ARS";
+    const ars = Math.round(Number(pack.price) * 100) / 100;
+    if (!(ars > 0)) return json({ error: "precio", mensaje: "El paquete no tiene precio en pesos." }, 400);
 
     const { data: compra, error: eIns } = await admin.from("ai_credit_purchases").insert({
       chain_id: chainId, package_id: pack.id, package_name: pack.name, credits: pack.credits,
