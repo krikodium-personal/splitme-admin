@@ -41,3 +41,34 @@ export const cargarLocalidades = async (idProvincia: string): Promise<string[]> 
   cache.set(idProvincia, nombres);
   return nombres;
 };
+
+// ── Códigos postales ──
+// Fuente: GeoNames (https://www.geonames.org, CC BY 4.0), archivos por provincia en /cp/<id>.json.
+// Son códigos de 4 dígitos (formato clásico) y la cobertura no es total: sirven de sugerencia, no de verdad oficial.
+export type CodigoPostal = { cp: string; lugar: string };
+const cacheCP = new Map<string, CodigoPostal[]>();
+
+const sinTildes = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+export const cargarCodigosPostales = async (idProvincia: string): Promise<CodigoPostal[]> => {
+  const hit = cacheCP.get(idProvincia);
+  if (hit) return hit;
+  const r = await fetch(`${import.meta.env.BASE_URL}cp/${idProvincia}.json`);
+  if (!r.ok) throw new Error(`cp ${r.status}`);
+  const filas: [string, string][] = await r.json();
+  const lista = filas.map(([cp, lugar]) => ({ cp, lugar }));
+  cacheCP.set(idProvincia, lista);
+  return lista;
+};
+
+/** Códigos que corresponden a la localidad: nombre igual, o nombrada dentro del paréntesis («Las Playas (Villa María-…)»). */
+export const codigosDeLocalidad = (todos: CodigoPostal[], localidad: string): CodigoPostal[] => {
+  const loc = sinTildes(localidad);
+  if (!loc) return [];
+  return todos.filter(({ lugar }) => {
+    const l = sinTildes(lugar);
+    const base = l.replace(/\s*\(.*$/, '').trim();
+    const dentro = (l.match(/\(([^)]*)\)/)?.[1] || '').split(/[-,/]/).map(x => x.trim());
+    return base === loc || dentro.includes(loc);
+  });
+};

@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Loader2, Save, Sparkles, Store, Upload, Plus } from 'lucide-react';
 import { supabase } from '../supabase';
 import { errorCuit, formatearCuit, soloDigitosCuit } from '../lib/cuit';
-import { PROVINCIAS, provinciaId, cargarLocalidades } from '../lib/argentina';
+import { PROVINCIAS, provinciaId, cargarLocalidades, cargarCodigosPostales, codigosDeLocalidad, type CodigoPostal } from '../lib/argentina';
 import SearchSelect from '../components/SearchSelect';
 import './dashboard.css';
 
@@ -19,9 +19,9 @@ const REDES = [
 type RedKey = typeof REDES[number]['key'];
 type Scope = Record<string, 'chain' | 'local'>;
 const DOM = [
-  { key: 'postal_code', label: 'Código postal', width: 130 },
   { key: 'province', label: 'Provincia', width: 230 },
   { key: 'locality', label: 'Localidad', width: 230 },
+  { key: 'postal_code', label: 'Código postal', width: 130 },
   { key: 'street', label: 'Calle', width: 260 },
   { key: 'street_number', label: 'Número', width: 110 },
   { key: 'floor', label: 'Piso', width: 90 },
@@ -52,6 +52,7 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
   const [localidades, setLocalidades] = useState<string[]>([]);
   const [cargandoLoc, setCargandoLoc] = useState(false);
   const [errorLoc, setErrorLoc] = useState(false);
+  const [codigos, setCodigos] = useState<CodigoPostal[]>([]);
   const [dom, setDom] = useState<Record<DomKey, string>>({ postal_code: '', province: '', locality: '', street: '', street_number: '', floor: '', unit: '' });
   const [urls, setUrls] = useState<Record<RedKey, string>>({ instagram: '', tiktok: '', facebook: '', youtube: '', website: '' });
   const [scope, setScope] = useState<Scope>({});
@@ -104,12 +105,23 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
   useEffect(() => {
     const id = provinciaId(dom.province);
     setErrorLoc(false);
-    if (!id) { setLocalidades([]); return; }
+    if (!id) { setLocalidades([]); setCodigos([]); return; }
     let vivo = true;
+    cargarCodigosPostales(id).then(c => { if (vivo) setCodigos(c); }).catch(() => { if (vivo) setCodigos([]); });
     setCargandoLoc(true);
     cargarLocalidades(id).then(l => { if (vivo) setLocalidades(l); }).catch(() => { if (vivo) { setLocalidades([]); setErrorLoc(true); } }).finally(() => { if (vivo) setCargandoLoc(false); });
     return () => { vivo = false; };
   }, [dom.province]);
+
+  // Códigos postales: los de la localidad elegida primero; el resto de la provincia al buscar
+  const cpSugeridos = useMemo(() => Array.from(new Set(codigosDeLocalidad(codigos, dom.locality).map(c => c.cp))), [codigos, dom.locality]);
+  const cpOpciones = useMemo(() => Array.from(new Set(codigos.map(c => c.cp))), [codigos]);
+  const cpDetalle = useMemo(() => {
+    const m: Record<string, string> = {};
+    codigos.forEach(c => { if (!m[c.cp]) m[c.cp] = c.lugar.replace(/\s*\(.*$/, ''); });
+    cpSugeridos.forEach(cp => { m[cp] = dom.locality; });
+    return m;
+  }, [codigos, cpSugeridos, dom.locality]);
 
   const planActual = useMemo(() => plans.find(p => p.id === cuenta?.plan_id) || null, [plans, cuenta]);
   const saldo = Number(cuenta?.ai_credits || 0);
@@ -245,22 +257,28 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
             const caja = { flex: `1 1 ${d.width}px`, minWidth: Math.min(d.width, 160) } as React.CSSProperties;
             if (d.key === 'province') return (
               <SearchSelect key={d.key} label={d.label} style={caja} value={dom.province} options={PROVINCIAS.map(p => p.nombre)} placeholder="Elige la provincia"
-                onChange={v => setDom(x => ({ ...x, province: v, locality: v === x.province ? x.locality : '' }))} />
+                onChange={v => setDom(x => ({ ...x, province: v, locality: v === x.province ? x.locality : '', postal_code: v === x.province ? x.postal_code : '' }))} />
             );
             if (d.key === 'locality') return (
               <SearchSelect key={d.key} label={d.label} style={caja} value={dom.locality} options={localidades} loading={cargandoLoc}
                 disabled={!dom.province} allowCustom={errorLoc || localidades.length > 0}
                 placeholder={!dom.province ? 'Elige primero la provincia' : errorLoc ? 'Escribe la localidad' : 'Busca la localidad'}
-                onChange={v => setDom(x => ({ ...x, locality: v }))} />
+                onChange={v => setDom(x => ({ ...x, locality: v, postal_code: v === x.locality ? x.postal_code : '' }))} />
+            );
+            if (d.key === 'postal_code') return (
+              <SearchSelect key={d.key} label={d.label} style={caja} value={dom.postal_code} options={cpOpciones} detalle={cpDetalle} sugeridas={cpSugeridos}
+                allowCustom menuMinWidth={280} disabled={!dom.province} placeholder={!dom.province ? 'Elige la provincia' : 'Busca o escribe'}
+                onChange={v => setDom(x => ({ ...x, postal_code: v.replace(/\D/g, '').slice(0, 8) }))} />
             );
             return (
               <label key={d.key} style={{ display: 'flex', flexDirection: 'column', gap: 6, ...caja }}>
                 <span className="gd-muted">{d.label}</span>
-                <input className="gd-input" value={dom[d.key]} inputMode={d.key === 'postal_code' || d.key === 'street_number' ? 'numeric' : undefined} onChange={e => setDom(v => ({ ...v, [d.key]: e.target.value }))} />
+                <input className="gd-input" value={dom[d.key]} inputMode={d.key === 'street_number' ? 'numeric' : undefined} onChange={e => setDom(v => ({ ...v, [d.key]: e.target.value }))} />
               </label>
             );
           })}
         </div>
+        <p className="gd-muted" style={{ fontSize: 12, margin: '8px 0 0' }}>Las sugerencias de código postal vienen de GeoNames (CC BY 4.0) y pueden no estar completas: revísalas. Localidades: Georef, datos.gob.ar.</p>
 
         <div>
           <h3 style={{ fontWeight: 500, margin: '8px 0 4px' }}>Redes sociales y sitio web</h3>
