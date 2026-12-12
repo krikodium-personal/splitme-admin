@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Loader2, Save, Sparkles, Store, Upload, Plus } from 'lucide-react';
 import { supabase } from '../supabase';
+import { errorCuit, formatearCuit, soloDigitosCuit } from '../lib/cuit';
 import './dashboard.css';
 
 const db: any = supabase;
@@ -15,6 +16,17 @@ const REDES = [
 ] as const;
 type RedKey = typeof REDES[number]['key'];
 type Scope = Record<string, 'chain' | 'local'>;
+const DOM = [
+  { key: 'postal_code', label: 'Código postal', width: 130 },
+  { key: 'province', label: 'Provincia', width: 230 },
+  { key: 'locality', label: 'Localidad', width: 230 },
+  { key: 'street', label: 'Calle', width: 260 },
+  { key: 'street_number', label: 'Número', width: 110 },
+  { key: 'floor', label: 'Piso', width: 90 },
+  { key: 'unit', label: 'Oficina, depto. o local', width: 190 },
+] as const;
+type DomKey = typeof DOM[number]['key'];
+const PROVINCIAS = ['Ciudad Autónoma de Buenos Aires', 'Buenos Aires', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos', 'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán'];
 
 const num = (n: number | string | null | undefined, max = 1) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: max }).format(Number(n || 0));
 const money = (n: number, cur = 'ARS') => new Intl.NumberFormat('es-AR', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(Number(n || 0));
@@ -34,7 +46,9 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
   // Datos de la cadena (formulario)
   const [name, setName] = useState('');
   const [legal, setLegal] = useState('');
-  const [fiscal, setFiscal] = useState('');
+  const [cuit, setCuit] = useState('');
+  const [cuitTocado, setCuitTocado] = useState(false);
+  const [dom, setDom] = useState<Record<DomKey, string>>({ postal_code: '', province: '', locality: '', street: '', street_number: '', floor: '', unit: '' });
   const [urls, setUrls] = useState<Record<RedKey, string>>({ instagram: '', tiktok: '', facebook: '', youtube: '', website: '' });
   const [scope, setScope] = useState<Scope>({});
   const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -68,7 +82,8 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
       setChain(c.data);
       setName(c.data.name || '');
       setLegal(f.data?.legal_name || '');
-      setFiscal(f.data?.fiscal_address || '');
+      setCuit(formatearCuit(f.data?.cuit || ''));
+      setDom(Object.fromEntries(DOM.map(d => [d.key, f.data?.[d.key] || ''])) as Record<DomKey, string>);
       setUrls({ instagram: c.data.instagram_url || '', tiktok: c.data.tiktok_url || '', facebook: c.data.facebook_url || '', youtube: c.data.youtube_url || '', website: c.data.website_url || '' });
       setScope((c.data.social_scope || {}) as Scope);
     }
@@ -102,6 +117,8 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
   const guardarDatos = async () => {
     if (!chain) return;
     if (!name.trim()) { setMsgDatos({ type: 'error', text: 'El nombre no puede quedar vacío.' }); return; }
+    const eCuit = errorCuit(cuit);
+    if (eCuit) { setCuitTocado(true); setMsgDatos({ type: 'error', text: eCuit }); return; }
     setSaving(true); setMsgDatos(null);
     const cambios: Record<string, any> = {
       name: name.trim(),
@@ -115,7 +132,7 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
       cambios.logo_url = supabase.storage.from('logos').getPublicUrl(nombre).data.publicUrl;
     }
     const r1 = await db.from('chains').update(cambios).eq('id', chain.id);
-    const r2 = r1.error ? r1 : await db.from('chain_fiscal').upsert({ chain_id: chain.id, legal_name: legal.trim() || null, fiscal_address: fiscal.trim() || null, updated_at: new Date().toISOString() }, { onConflict: 'chain_id' });
+    const r2 = r1.error ? r1 : await db.from('chain_fiscal').upsert({ chain_id: chain.id, legal_name: legal.trim() || null, cuit: soloDigitosCuit(cuit) || null, ...Object.fromEntries(DOM.map(d => [d.key, dom[d.key].trim() || null])), updated_at: new Date().toISOString() }, { onConflict: 'chain_id' });
     const error = r2.error;
     setSaving(false);
     if (error) { setMsgDatos({ type: 'error', text: error.message || 'No se pudieron guardar los cambios.' }); return; }
@@ -194,7 +211,28 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
           {campo('Nombre del restaurante', name, setName, '', 'mc-nombre')}
           {campo('Razón social', legal, setLegal, 'Nombre legal de la empresa')}
-          {campo('Dirección fiscal', fiscal, setFiscal, 'Calle, número, ciudad')}
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span className="gd-muted">CUIT</span>
+            <input className="gd-input" inputMode="numeric" autoComplete="off" placeholder="30-12345678-9" maxLength={13} value={cuit}
+              aria-invalid={cuitTocado && !!errorCuit(cuit)} aria-describedby="mc-cuit-msg"
+              onChange={e => setCuit(formatearCuit(e.target.value))} onBlur={() => setCuitTocado(true)} />
+            <span id="mc-cuit-msg" className="gd-muted" style={{ color: cuitTocado && errorCuit(cuit) ? '#e11d48' : undefined }}>
+              {cuitTocado && errorCuit(cuit) ? errorCuit(cuit) : 'Solo números; los guiones se agregan solos.'}
+            </span>
+          </label>
+        </div>
+
+        <div>
+          <h3 style={{ fontWeight: 500, margin: '8px 0 4px' }}>Domicilio fiscal</h3>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+          {DOM.map(d => (
+            <label key={d.key} style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: `1 1 ${d.width}px`, minWidth: Math.min(d.width, 160) }}>
+              <span className="gd-muted">{d.label}</span>
+              <input className="gd-input" value={dom[d.key]} list={d.key === 'province' ? 'mc-provincias' : undefined} inputMode={d.key === 'postal_code' || d.key === 'street_number' ? 'numeric' : undefined} onChange={e => setDom(v => ({ ...v, [d.key]: e.target.value }))} />
+            </label>
+          ))}
+          <datalist id="mc-provincias">{PROVINCIAS.map(p => <option key={p} value={p} />)}</datalist>
         </div>
 
         <div>
