@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Loader2, Save, Sparkles, Store, Upload, Plus } from 'lucide-react';
 import { supabase } from '../supabase';
 import { errorCuit, formatearCuit, soloDigitosCuit } from '../lib/cuit';
+import { PROVINCIAS, provinciaId, cargarLocalidades } from '../lib/argentina';
+import SearchSelect from '../components/SearchSelect';
 import './dashboard.css';
 
 const db: any = supabase;
@@ -26,7 +28,6 @@ const DOM = [
   { key: 'unit', label: 'Oficina, depto. o local', width: 190 },
 ] as const;
 type DomKey = typeof DOM[number]['key'];
-const PROVINCIAS = ['Ciudad Autónoma de Buenos Aires', 'Buenos Aires', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos', 'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán'];
 
 const num = (n: number | string | null | undefined, max = 1) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: max }).format(Number(n || 0));
 const money = (n: number, cur = 'ARS') => new Intl.NumberFormat('es-AR', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(Number(n || 0));
@@ -48,6 +49,9 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
   const [legal, setLegal] = useState('');
   const [cuit, setCuit] = useState('');
   const [cuitTocado, setCuitTocado] = useState(false);
+  const [localidades, setLocalidades] = useState<string[]>([]);
+  const [cargandoLoc, setCargandoLoc] = useState(false);
+  const [errorLoc, setErrorLoc] = useState(false);
   const [dom, setDom] = useState<Record<DomKey, string>>({ postal_code: '', province: '', locality: '', street: '', street_number: '', floor: '', unit: '' });
   const [urls, setUrls] = useState<Record<RedKey, string>>({ instagram: '', tiktok: '', facebook: '', youtube: '', website: '' });
   const [scope, setScope] = useState<Scope>({});
@@ -95,6 +99,17 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
     setLoading(false);
   };
   useEffect(() => { setLoading(true); load(); /* eslint-disable-next-line */ }, [chainId]);
+
+  // Localidades de la provincia elegida (Georef, datos.gob.ar)
+  useEffect(() => {
+    const id = provinciaId(dom.province);
+    setErrorLoc(false);
+    if (!id) { setLocalidades([]); return; }
+    let vivo = true;
+    setCargandoLoc(true);
+    cargarLocalidades(id).then(l => { if (vivo) setLocalidades(l); }).catch(() => { if (vivo) { setLocalidades([]); setErrorLoc(true); } }).finally(() => { if (vivo) setCargandoLoc(false); });
+    return () => { vivo = false; };
+  }, [dom.province]);
 
   const planActual = useMemo(() => plans.find(p => p.id === cuenta?.plan_id) || null, [plans, cuenta]);
   const saldo = Number(cuenta?.ai_credits || 0);
@@ -226,13 +241,25 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
           <h3 style={{ fontWeight: 500, margin: '8px 0 4px' }}>Domicilio fiscal</h3>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-          {DOM.map(d => (
-            <label key={d.key} style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: `1 1 ${d.width}px`, minWidth: Math.min(d.width, 160) }}>
-              <span className="gd-muted">{d.label}</span>
-              <input className="gd-input" value={dom[d.key]} list={d.key === 'province' ? 'mc-provincias' : undefined} inputMode={d.key === 'postal_code' || d.key === 'street_number' ? 'numeric' : undefined} onChange={e => setDom(v => ({ ...v, [d.key]: e.target.value }))} />
-            </label>
-          ))}
-          <datalist id="mc-provincias">{PROVINCIAS.map(p => <option key={p} value={p} />)}</datalist>
+          {DOM.map(d => {
+            const caja = { flex: `1 1 ${d.width}px`, minWidth: Math.min(d.width, 160) } as React.CSSProperties;
+            if (d.key === 'province') return (
+              <SearchSelect key={d.key} label={d.label} style={caja} value={dom.province} options={PROVINCIAS.map(p => p.nombre)} placeholder="Elige la provincia"
+                onChange={v => setDom(x => ({ ...x, province: v, locality: v === x.province ? x.locality : '' }))} />
+            );
+            if (d.key === 'locality') return (
+              <SearchSelect key={d.key} label={d.label} style={caja} value={dom.locality} options={localidades} loading={cargandoLoc}
+                disabled={!dom.province} allowCustom={errorLoc || localidades.length > 0}
+                placeholder={!dom.province ? 'Elige primero la provincia' : errorLoc ? 'Escribe la localidad' : 'Busca la localidad'}
+                onChange={v => setDom(x => ({ ...x, locality: v }))} />
+            );
+            return (
+              <label key={d.key} style={{ display: 'flex', flexDirection: 'column', gap: 6, ...caja }}>
+                <span className="gd-muted">{d.label}</span>
+                <input className="gd-input" value={dom[d.key]} inputMode={d.key === 'postal_code' || d.key === 'street_number' ? 'numeric' : undefined} onChange={e => setDom(v => ({ ...v, [d.key]: e.target.value }))} />
+              </label>
+            );
+          })}
         </div>
 
         <div>
