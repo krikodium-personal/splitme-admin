@@ -417,7 +417,7 @@ export const PlatformFeePanel: React.FC<Props> = ({
               <Plus size={16} aria-hidden="true" /> Tramo
             </button>
             <button type="button" onClick={resetToDefaults} className="gd-btn">
-              <RefreshCw size={16} aria-hidden="true" /> Defaults 2% / 1% / 0,6%
+              <RefreshCw size={16} aria-hidden="true" /> Valores por defecto 0,5% / 0,4% / 0,3%
             </button>
             <button type="button" onClick={save} disabled={saving || (!borrador && firma(tiers) === guardado)} className="gd-btn gd-btn-primary gd-push">
               {saving ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}

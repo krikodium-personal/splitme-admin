@@ -5,6 +5,7 @@ import { supabase } from '../supabase';
 import { errorCuit, formatearCuit, soloDigitosCuit } from '../lib/cuit';
 import { PROVINCIAS, provinciaId, cargarLocalidades, cargarCodigosPostales, codigosDeLocalidad, type CodigoPostal } from '../lib/argentina';
 import SearchSelect from '../components/SearchSelect';
+import { precioPlan } from '../lib/planPricing';
 import './dashboard.css';
 
 const db: any = supabase;
@@ -32,7 +33,7 @@ type DomKey = typeof DOM[number]['key'];
 const num = (n: number | string | null | undefined, max = 1) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: max }).format(Number(n || 0));
 const money = (n: number, cur = 'ARS') => new Intl.NumberFormat('es-AR', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(Number(n || 0));
 const fecha = (d: string) => new Date(d).toLocaleDateString('es-AR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-const KIND: Record<string, string> = { purchase: 'Compra de créditos', grant: 'Crédito otorgado', adjust: 'Ajuste', usage: 'Uso' };
+const KIND: Record<string, string> = { purchase: 'Compra de créditos', grant: 'Crédito otorgado', adjust: 'Ajuste', usage: 'Uso', included: 'Créditos incluidos del plan', expire: 'Vencimiento' };
 const FEATURE: Record<string, string> = { asistente: 'Asistente de comidas', reporte: 'Reporte con IA' };
 
 const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
@@ -43,6 +44,10 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
   const [cuenta, setCuenta] = useState<any>(null);
   const [paquetes, setPaquetes] = useState<any[]>([]);
   const [mov, setMov] = useState<any[]>([]);
+  const [locales, setLocales] = useState(1);
+  const [resumen, setResumen] = useState<any>(null);
+  const [comprando, setComprando] = useState<string | null>(null);
+  const [msgCompra, setMsgCompra] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Datos de la cadena (formulario)
   const [name, setName] = useState('');
@@ -75,14 +80,19 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
 
   const load = async () => {
     if (!chainId) return;
-    const [c, p, a, k, l, f]: any[] = await Promise.all([
+    // El resumen vence lotes y otorga los créditos incluidos del mes antes de leer saldo y movimientos.
+    const r: any = await db.rpc('ai_account_summary', { p_chain: chainId });
+    setResumen(r.error ? null : r.data);
+    const [c, p, a, k, l, f, b]: any[] = await Promise.all([
       db.from('chains').select('*').eq('id', chainId).single(),
       db.from('plans').select('*').eq('active', true).order('sort_order').order('name'),
       db.from('chain_accounts').select('*').eq('chain_id', chainId).maybeSingle(),
       db.from('ai_credit_packages').select('*').eq('active', true).order('sort_order').order('credits'),
       db.from('ai_credit_ledger').select('*').eq('chain_id', chainId).order('created_at', { ascending: false }).limit(200),
       db.from('chain_fiscal').select('*').eq('chain_id', chainId).maybeSingle(),
+      db.from('branches').select('id', { count: 'exact', head: true }).eq('chain_id', chainId),
     ]);
+    setLocales(Math.max(1, Number(b.count) || 1));
     if (c.data) {
       setChain(c.data);
       setName(c.data.name || '');
@@ -191,6 +201,40 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
     setOtorgar(''); setNota('');
     setMsgCred({ type: 'success', text: n > 0 ? 'Créditos agregados.' : 'Ajuste registrado.' });
     load();
+  };
+
+  // Vuelta desde Mercado Pago (?compra=ok|pendiente|error)
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const estado = q.get('compra');
+    if (!estado) return;
+    setMsgCompra(estado === 'ok'
+      ? { type: 'success', text: 'Pago aprobado. Los créditos se acreditan en unos segundos; si no los ves, actualiza la página.' }
+      : estado === 'pendiente'
+        ? { type: 'success', text: 'El pago quedó pendiente. Los créditos se acreditan cuando Mercado Pago lo apruebe.' }
+        : { type: 'error', text: 'El pago no se completó. No se cobró nada; puedes intentarlo de nuevo.' });
+    q.delete('compra'); q.delete('collection_id'); q.delete('collection_status'); q.delete('payment_id'); q.delete('status');
+    q.delete('external_reference'); q.delete('payment_type'); q.delete('merchant_order_id'); q.delete('preference_id');
+    q.delete('site_id'); q.delete('processing_mode'); q.delete('merchant_account_id');
+    window.history.replaceState(null, '', window.location.pathname + (q.toString() ? `?${q}` : '') + window.location.hash);
+    if (estado === 'ok') { const t = setTimeout(load, 4000); return () => clearTimeout(t); }
+    // eslint-disable-next-line
+  }, []);
+
+  const comprar = async (paquete: any) => {
+    if (!chainId) return;
+    setComprando(paquete.id); setMsgCompra(null);
+    const { data, error } = await supabase.functions.invoke('ai-credits-checkout', {
+      body: { chainId, packageId: paquete.id, returnOrigin: window.location.origin, returnPath: window.location.pathname + window.location.hash },
+    });
+    if (error || !data?.url) {
+      let texto = 'No se pudo iniciar la compra.';
+      try { const b = await (error as any)?.context?.json?.(); if (b?.mensaje) texto = b.mensaje; } catch { /* sin detalle */ }
+      setComprando(null);
+      setMsgCompra({ type: 'error', text: data?.mensaje || texto });
+      return;
+    }
+    window.location.href = data.url;
   };
 
   if (loading) return <div className="flex flex-col items-center justify-center py-32 gap-4"><Loader2 className="animate-spin text-indigo-600" size={48} /></div>;
@@ -327,10 +371,28 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <p className="gd-display">{planActual.name}</p>
             {planActual.description && <p className="gd-muted">{planActual.description}</p>}
-            <p>
-              {planActual.price_monthly != null ? <strong>{money(planActual.price_monthly, planActual.currency)} / mes</strong> : <span className="gd-muted">Precio a convenir</span>}
-              {cuenta?.plan_since && <span className="gd-muted"> · desde {new Date(cuenta.plan_since + 'T00:00:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>}
-            </p>
+            {(() => {
+              const pr = precioPlan(planActual, locales);
+              const nota = planActual.price_note ? ` ${planActual.price_note}` : '';
+              const porLocal = planActual.per_location !== false;
+              return (
+                <>
+                  <p>
+                    {pr.aConvenir || pr.mensual == null ? <strong>Precio a convenir</strong> : <strong>{money(pr.mensual, planActual.currency)}{nota} / mes</strong>}
+                    {cuenta?.plan_since && <span className="gd-muted"> · desde {new Date(cuenta.plan_since + 'T00:00:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>}
+                  </p>
+                  {!pr.aConvenir && pr.porLocal != null && porLocal && (
+                    <p className="gd-muted">
+                      {pr.locales} {pr.locales === 1 ? 'local' : 'locales'} × {money(pr.porLocal, planActual.currency)}
+                      {pr.descuentoPct > 0 ? ` (${num(pr.descuentoPct)}% de descuento por cantidad de locales)` : ''}
+                      {pr.locales > locales ? ` · el plan se cobra desde ${pr.locales} locales` : ''}
+                    </p>
+                  )}
+                  {pr.anual != null && <p className="gd-muted">Pagando el año por adelantado: {money(pr.anual, planActual.currency)}{nota} ({num(planActual.annual_discount_pct)}% de descuento).</p>}
+                  {pr.creditosMes > 0 && <p className="gd-muted">Incluye {num(pr.creditosMes, 0)} créditos de IA por mes{porLocal && locales > 1 ? ` (${num(planActual.included_credits, 0)} por local)` : ''}.</p>}
+                </>
+              );
+            })()}
             {(planActual.features || []).length > 0 && (
               <ul style={{ margin: 0, paddingLeft: 20, listStyle: "disc" }}>{planActual.features.map((f: string) => <li key={f}>{f}</li>)}</ul>
             )}
@@ -344,7 +406,10 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
               <span className="gd-muted">Asignar plan (solo Gustati)</span>
               <select className="gd-input" value={planSel} onChange={e => setPlanSel(e.target.value)}>
                 <option value="">Sin plan</option>
-                {plans.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {plans.map(p => {
+                  const pr = precioPlan(p, locales);
+                  return <option key={p.id} value={p.id}>{p.name} · {pr.mensual == null ? 'a convenir' : `${money(pr.mensual, p.currency)} / mes`}</option>;
+                })}
               </select>
             </label>
             <Msg m={msgPlan} />
@@ -366,18 +431,34 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
 
         <dl className="gd-strip">
           <div><dt>Saldo disponible</dt><dd className="gd-display">{num(saldo)}</dd><dd className="gd-hint">créditos</dd></div>
+          {Number(resumen?.included_month) > 0 && (
+            <div><dt>Incluidos del mes</dt><dd className="gd-display">{num(resumen.included_remaining, 0)}</dd><dd className="gd-hint">de {num(resumen.included_month, 0)} · vencen a fin de mes</dd></div>
+          )}
+          {Number(resumen?.other_remaining) > 0 && (
+            <div><dt>Comprados u otorgados</dt><dd className="gd-display">{num(resumen.other_remaining, 0)}</dd><dd className="gd-hint">{resumen.next_expiry ? `${num(resumen.next_expiry_credits, 0)} vencen el ${new Date(resumen.next_expiry).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'sin vencimiento'}</dd></div>
+          )}
           {(Object.entries(usoMes) as [string, number][]).map(([f, v]) => (
             <div key={f}><dt>{FEATURE[f] || f} (este mes)</dt><dd className="gd-display">{num(v as number)}</dd><dd className="gd-hint">créditos usados</dd></div>
           ))}
           {Object.keys(usoMes).length === 0 && <div><dt>Uso este mes</dt><dd className="gd-display">0</dd><dd className="gd-hint">créditos usados</dd></div>}
         </dl>
 
-        {saldo <= 0 && (
+        {saldo <= 0 ? (
           <div className="gd-msg" data-kind="error" role="alert">
             <AlertCircle size={20} aria-hidden="true" />
             <p>Sin crédito: el asistente de comidas y los reportes con IA están desactivados hasta que se recargue el saldo.</p>
           </div>
-        )}
+        ) : saldo < Number(resumen?.low_balance_threshold ?? 500) ? (
+          <div className="gd-msg" data-kind="error" role="status">
+            <AlertCircle size={20} aria-hidden="true" />
+            <p>Saldo bajo: quedan {num(saldo, 0)} créditos. Cuando se terminen, el asistente de comidas deja de mostrarse a los comensales. Recarga con un paquete.</p>
+          </div>
+        ) : Number(resumen?.included_used_pct) >= 75 ? (
+          <div className="gd-msg" data-kind="error" role="status">
+            <AlertCircle size={20} aria-hidden="true" />
+            <p>Ya usaste el {num(resumen.included_used_pct, 0)}% de los créditos incluidos de este mes. {Number(resumen?.other_remaining) > 0 ? 'Después se usan los comprados.' : 'Cuando se terminen, recarga con un paquete para que el asistente siga activo.'}</p>
+          </div>
+        ) : null}
 
         <div>
           <h3 style={{ fontWeight: 500, margin: '0 0 8px' }}>Paquetes de créditos</h3>
@@ -387,13 +468,23 @@ const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
                 <div key={p.id} style={{ border: '1px solid var(--gd-line)', borderRadius: 12, padding: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <p style={{ fontWeight: 500 }}>{p.name}</p>
                   <p className="gd-display" style={{ fontSize: 24 }}>{num(p.credits, 0)} <span className="gd-muted" style={{ fontSize: 14 }}>créditos</span></p>
-                  <p>{money(p.price, p.currency)}</p>
-                  <button type="button" className="gd-btn" disabled title="El pago online todavía no está habilitado">Comprar (próximamente)</button>
+                  <p>
+                    {money(p.price, p.currency)} + IVA
+                    {String(p.currency).toUpperCase() === 'USD' && Number(resumen?.usd_ars_rate) > 0 && (
+                      <span className="gd-muted"> · {money(Number(p.price) * Number(resumen.usd_ars_rate), 'ARS')}</span>
+                    )}
+                  </p>
+                  <button type="button" className="gd-btn gd-btn-primary" onClick={() => comprar(p)} disabled={!!comprando}>
+                    {comprando === p.id ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null} Comprar
+                  </button>
                 </div>
               ))}
             </div>
           )}
-          <p className="gd-muted" style={{ marginTop: 8 }}>El pago online se habilitará pronto. Mientras tanto, pide la recarga al equipo de Gustati.</p>
+          <p className="gd-muted" style={{ marginTop: 8 }}>
+            El pago se hace con Mercado Pago, en pesos al tipo de cambio del día. Los créditos comprados vencen a los {num(resumen?.purchased_expiry_months ?? 12, 0)} meses; los incluidos del plan, a fin de cada mes. Siempre se usan primero los incluidos.
+          </p>
+          <Msg m={msgCompra} />
         </div>
 
         {isSuper && (

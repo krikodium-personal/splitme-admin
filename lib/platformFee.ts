@@ -66,7 +66,7 @@ export function formatArs(amount: number): string {
 }
 
 export const DEFAULT_TIER_DRAFTS: Omit<PlatformFeeTier, 'id' | 'branch_id'>[] = [
-  { sort_order: 1, fee_bps: 200, min_transactions: 0, min_sales_amount: 0, label: 'Hasta 1.000 tx y $20M — 2%' },
-  { sort_order: 2, fee_bps: 100, min_transactions: 1001, min_sales_amount: 20000001, label: 'Desde 1.001 tx o $20.000.001 — 1%' },
-  { sort_order: 3, fee_bps: 60, min_transactions: 2000, min_sales_amount: 40000001, label: 'Desde 2.000 tx o $40.000.001 — 0,6%' },
+  { sort_order: 1, fee_bps: 50, min_transactions: 0, min_sales_amount: 0, label: 'Hasta 1.000 pagos y $20M — 0,5%' },
+  { sort_order: 2, fee_bps: 40, min_transactions: 1001, min_sales_amount: 20000001, label: 'Desde 1.001 pagos o $20.000.001 — 0,4%' },
+  { sort_order: 3, fee_bps: 30, min_transactions: 2000, min_sales_amount: 40000001, label: 'Desde 2.000 pagos o $40.000.001 — 0,3%' },
 ];

@@ -13,3 +13,7 @@ verify_jwt = false
 
 [functions.mercadopago-oauth-start]
 verify_jwt = false
+
+# Aviso de Mercado Pago por compras de créditos de IA (sin Authorization; se verifica consultando el pago)
+[functions.ai-credits-webhook]
+verify_jwt = false

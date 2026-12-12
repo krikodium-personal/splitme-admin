@@ -20,6 +20,14 @@ const Campo: React.FC<{ label: string; children: React.ReactNode; width?: number
   </label>
 );
 
+// Descuentos por volumen: «3:10, 6:15» = 10% desde 3 locales, 15% desde 6.
+const descuentosATexto = (v: any) => (Array.isArray(v) ? v : []).map((d: any) => `${d.min_locations}:${d.pct}`).join(', ');
+const textoADescuentos = (t: string) => String(t || '').split(/[,;\n]+/).map(s => s.trim()).filter(Boolean).map(s => {
+  const [a, b] = s.split(':').map(x => Number(String(x).replace(',', '.').replace('%', '').trim()));
+  return { min_locations: Math.round(a), pct: b };
+}).filter(d => d.min_locations > 0 && d.pct > 0 && d.pct < 100).sort((x, y) => x.min_locations - y.min_locations);
+const entero = (v: any, min = 0) => (v === '' || v == null ? null : Math.max(min, Math.round(Number(v) || 0)));
+
 /** Planes, paquetes de crédito de IA y valor del crédito. Solo super admin. */
 const PlatformAccountPanel: React.FC = () => {
   const [loading, setLoading] = useState(true);
@@ -40,7 +48,7 @@ const PlatformAccountPanel: React.FC = () => {
       db.from('ai_settings').select('*').eq('id', true).single(),
       db.from('ai_model_rates').select('*').order('model'),
     ]);
-    setPlans((a.data || []).map((p: any) => ({ ...p, featuresText: (p.features || []).join('\n') })));
+    setPlans((a.data || []).map((p: any) => ({ ...p, featuresText: (p.features || []).join('\n'), discountsText: descuentosATexto(p.volume_discounts) })));
     setPacks(b.data || []);
     setSettings(c.data || null);
     setRates(d.data || []);
@@ -59,6 +67,14 @@ const PlatformAccountPanel: React.FC = () => {
       price_monthly: p.price_monthly === '' || p.price_monthly == null ? null : Number(p.price_monthly),
       currency: (p.currency || 'ARS').toUpperCase(), active: p.active !== false, sort_order: i,
       features: String(p.featuresText || '').split('\n').map((s: string) => s.trim()).filter(Boolean),
+      included_credits: entero(p.included_credits) ?? 0,
+      per_location: p.per_location !== false,
+      min_locations: entero(p.min_locations, 1) ?? 1,
+      quote_from_locations: entero(p.quote_from_locations, 1),
+      volume_discounts: textoADescuentos(p.discountsText),
+      annual_discount_pct: Math.min(99, Math.max(0, Number(p.annual_discount_pct) || 0)),
+      includes_payments: p.includes_payments !== false,
+      price_note: (p.price_note || '').trim() || null,
     }));
     const { error } = await db.from('plans').upsert(filas);
     setBusy(null);
@@ -88,7 +104,11 @@ const PlatformAccountPanel: React.FC = () => {
     const r1 = await db.from('ai_settings').update({
       mode: settings.mode, tokens_per_credit: Math.max(1, Math.round(Number(settings.tokens_per_credit) || 1000)),
       cost_markup_pct: Math.max(0, Number(settings.cost_markup_pct) || 0),
-      credit_usd_value: Number(settings.credit_usd_value) > 0 ? Number(settings.credit_usd_value) : 0.001, updated_at: new Date().toISOString(),
+      credit_usd_value: Number(settings.credit_usd_value) > 0 ? Number(settings.credit_usd_value) : 0.001,
+      usd_ars_rate: Number(settings.usd_ars_rate) > 0 ? Number(settings.usd_ars_rate) : null,
+      purchased_expiry_months: Math.max(1, Math.round(Number(settings.purchased_expiry_months) || 12)),
+      low_balance_threshold: Math.max(0, Number(settings.low_balance_threshold) || 0),
+      updated_at: new Date().toISOString(),
     }).eq('id', true);
     const r2 = r1.error ? r1 : await db.from('ai_model_rates').upsert(rates.map(r => ({
       model: r.model, input_per_mtok: Number(r.input_per_mtok) || 0, cache_write_per_mtok: Number(r.cache_write_per_mtok) || 0,
@@ -147,6 +167,18 @@ const PlatformAccountPanel: React.FC = () => {
               </div>
               <Campo label="Descripción"><input className="gd-input" value={p.description || ''} onChange={e => upd(setPlans, i, { description: e.target.value })} /></Campo>
               <Campo label="Qué incluye (una línea por ítem)"><textarea className="gd-input" rows={3} value={p.featuresText || ''} onChange={e => upd(setPlans, i, { featuresText: e.target.value })} /></Campo>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+                <Campo label="Aclaración del precio" width={150}><input className="gd-input" value={p.price_note || ''} onChange={e => upd(setPlans, i, { price_note: e.target.value })} placeholder="+ IVA" /></Campo>
+                <Campo label="Créditos de IA por local por mes" width={210}><input className="gd-input" type="number" min={0} value={p.included_credits ?? 0} onChange={e => upd(setPlans, i, { included_credits: e.target.value })} /></Campo>
+                <Campo label="Mínimo de locales" width={140}><input className="gd-input" type="number" min={1} value={p.min_locations ?? 1} onChange={e => upd(setPlans, i, { min_locations: e.target.value })} /></Campo>
+                <Campo label="A convenir desde (locales)" width={190}><input className="gd-input" type="number" min={1} value={p.quote_from_locations ?? ''} onChange={e => upd(setPlans, i, { quote_from_locations: e.target.value })} placeholder="Sin límite" /></Campo>
+                <Campo label="Descuento por locales (locales:%)" width={230}><input className="gd-input" value={p.discountsText || ''} onChange={e => upd(setPlans, i, { discountsText: e.target.value })} placeholder="3:10, 6:15" /></Campo>
+                <Campo label="Descuento pago anual (%)" width={180}><input className="gd-input" type="number" min={0} max={99} value={p.annual_discount_pct ?? 0} onChange={e => upd(setPlans, i, { annual_discount_pct: e.target.value })} /></Campo>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 44 }}><input type="checkbox" checked={p.per_location !== false} onChange={e => upd(setPlans, i, { per_location: e.target.checked })} /> El precio es por local</label>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 44 }}><input type="checkbox" checked={p.includes_payments !== false} onChange={e => upd(setPlans, i, { includes_payments: e.target.checked })} /> Incluye pagos en la mesa (cobra comisión)</label>
+              </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={p.active !== false} onChange={e => upd(setPlans, i, { active: e.target.checked })} /> Disponible para asignar</label>
                 <button type="button" className="gd-btn gd-btn-icon" onClick={() => setQuitar({ tipo: 'plan', i })} aria-label={`Eliminar plan ${p.name || i + 1}`}><Trash2 size={16} color="#e11d48" aria-hidden="true" /></button>
@@ -156,7 +188,7 @@ const PlatformAccountPanel: React.FC = () => {
           {plans.length === 0 && <p className="gd-muted">Todavía no hay planes.</p>}
           <Aviso m={msgPlans} />
           <div className="gd-fee-actions">
-            <button type="button" className="gd-btn" onClick={() => setPlans(p => [...p, { name: '', currency: 'ARS', active: true, featuresText: '' }])}><Plus size={16} aria-hidden="true" /> Plan</button>
+            <button type="button" className="gd-btn" onClick={() => setPlans(p => [...p, { name: '', currency: 'ARS', active: true, featuresText: '', discountsText: '', per_location: true, includes_payments: true, included_credits: 0, min_locations: 1, annual_discount_pct: 0 }])}><Plus size={16} aria-hidden="true" /> Plan</button>
             <button type="button" className="gd-btn gd-btn-primary gd-push" onClick={savePlans} disabled={busy === 'plans'}>{busy === 'plans' ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />} Guardar planes</button>
           </div>
         </section>
@@ -204,6 +236,14 @@ const PlatformAccountPanel: React.FC = () => {
               <Campo label="Tokens por crédito (entrada + caché + salida)" width={320}><input className="gd-input" type="number" min={1} value={settings.tokens_per_credit} onChange={e => setSettings({ ...settings, tokens_per_credit: e.target.value })} /></Campo>
             )}
             <p className="gd-muted">{estimado}</p>
+
+            <h3 style={{ fontWeight: 500, margin: '8px 0 0' }}>Venta de paquetes</h3>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+              <Campo label="Tipo de cambio (ARS por US$)" width={220}><input className="gd-input" type="number" min={0} step="0.01" value={settings.usd_ars_rate ?? ''} onChange={e => setSettings({ ...settings, usd_ars_rate: e.target.value })} placeholder="Sin cargar" /></Campo>
+              <Campo label="Los créditos comprados vencen a los (meses)" width={300}><input className="gd-input" type="number" min={1} value={settings.purchased_expiry_months ?? 12} onChange={e => setSettings({ ...settings, purchased_expiry_months: e.target.value })} /></Campo>
+              <Campo label="Aviso de saldo bajo (créditos)" width={220}><input className="gd-input" type="number" min={0} value={settings.low_balance_threshold ?? 500} onChange={e => setSettings({ ...settings, low_balance_threshold: e.target.value })} /></Campo>
+            </div>
+            <p className="gd-muted">Los paquetes en US$ se cobran en pesos con este tipo de cambio. Sin tipo de cambio, el botón «Comprar» avisa que falta. Actualízalo cuando cambie.</p>
 
             <h3 style={{ fontWeight: 500, margin: '8px 0 0' }}>Precios del proveedor de IA (US$ por millón de tokens)</h3>
             <p className="gd-muted">Sirven para calcular el costo real en modo «según el costo». Cámbialos si el proveedor ajusta sus precios. Los de caché son una estimación.</p>
