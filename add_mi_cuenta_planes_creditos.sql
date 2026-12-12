@@ -1,0 +1,4 @@
+-- Referencia: ya aplicado vía MCP (migraciones mi_cuenta_planes_creditos_ia y datos_fiscales_cadena_privados).
+-- Mi cuenta: redes de la cadena (social_scope), datos fiscales privados (chain_fiscal), planes (plans, chain_accounts)
+-- y crédito de IA (ai_settings, ai_model_rates, ai_credit_packages, ai_credit_ledger + funciones ai_balance / ai_debit / ai_grant).
+-- ai_debit y ai_balance solo las ejecuta service_role (las Edge Functions); ai_grant solo el super admin.

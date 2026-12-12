@@ -6,6 +6,7 @@ import { Plus, Search, AlertTriangle, ArrowUpRight } from 'lucide-react';
 import { Chain, MENU_MODES } from '../types';
 import NewRestaurantModal from '../components/NewRestaurantModal';
 import PlatformFeePanel from '../components/PlatformFeePanel';
+import PlatformAccountPanel from '../components/PlatformAccountPanel';
 import { resolveFeeTier, formatArs, formatFeePercent, PlatformFeeTier } from '../lib/platformFee';
 import './dashboard.css';
 
@@ -238,14 +239,15 @@ const SuperAdminPage: React.FC<{ view?: 'resultados' | 'restaurantes' | 'configu
         </dl>
       </section>)}
 
-      {view === 'configuracion' && (
+      {view === 'configuracion' && (<>
       <PlatformFeePanel
         chainId={null}
         editable
         title="Tramos globales de comisión"
         subtitle="Valen para todos los restaurantes, salvo los que tengan un acuerdo propio (se define en la ficha de cada restaurante). Todos los locales de un restaurante usan la misma comisión. Liquidación aparte; no se descuenta en MP."
       />
-      )}
+      <PlatformAccountPanel />
+      </>)}
 
       {error && (
         <div className="gd-banner" role="alert">

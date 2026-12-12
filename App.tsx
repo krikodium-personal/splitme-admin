@@ -28,6 +28,7 @@ import BannersPage from './pages/BannersPage';
 import PromotionsPage from './pages/PromotionsPage';
 import AiAnalysisPage from './pages/AiAnalysisPage';
 import BusinessAnalysis from './components/BusinessAnalysis';
+import MiCuentaPage from './pages/MiCuentaPage';
 import { Restaurant, Profile, setGlobalRestaurant, CURRENT_RESTAURANT, isChainLevel } from './types';
 import { isSupabaseConfigured, supabase } from './supabase';
 import logoClaro from './assets/gustati-wordmark-slogan-claro.svg';
@@ -488,6 +489,7 @@ const Layout: React.FC<{ children: React.ReactNode, profile: Profile | null, res
       <div className="my-3 mx-2 border-t border-gray-100" role="separator" />
       <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/banners`} icon={Image} label="Banners" onMobileClick={close} />
       <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/promotions`} icon={Percent} label="Promociones" onMobileClick={close} />
+      <SidebarLink to={`/super-admin/chain/${chainIdFromPath}/account`} icon={Settings} label="Mi cuenta" onMobileClick={close} />
       {chainInfo && chainInfo.menu_mode !== 'per_local' && (
         <>
           <div className="px-4 pt-4 pb-1 text-[10px] font-black text-gray-300 uppercase tracking-widest">Menú central</div>
@@ -976,6 +978,7 @@ const App: React.FC = () => {
                     <Route path="/super-admin/chain/:chainId" element={<ChainDetailsPage isSuper={profile.role === 'super_admin'} canEditLocals={profile.role === 'super_admin' || profile.role === 'chain_admin'} canManageUsers={profile.role === 'super_admin' || profile.role === 'chain_admin'} />} />
                     {(profile.role === 'super_admin' || profile.role === 'chain_admin') && <Route path="/super-admin/chain/:chainId/users" element={<ChainUsersPage isSuper={profile.role === 'super_admin'} />} />}
                     <Route path="/super-admin/chain/:chainId/analysis" element={<ChainAnalysisPage />} />
+                    {(profile.role === 'super_admin' || profile.role === 'chain_admin') && <Route path="/super-admin/chain/:chainId/account" element={<MiCuentaPage isSuper={profile.role === 'super_admin'} />} />}
                     <Route path="/super-admin/chain/:chainId/menu" element={<MenuListPage />} />
                     <Route path="/super-admin/chain/:chainId/create" element={<CreateItemPage />} />
                     <Route path="/super-admin/chain/:chainId/edit/:id" element={<CreateItemPage />} />

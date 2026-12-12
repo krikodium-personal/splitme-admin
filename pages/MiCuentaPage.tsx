@@ -1,0 +1,358 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { AlertCircle, CheckCircle2, Loader2, Save, Sparkles, Store, Upload, Plus } from 'lucide-react';
+import { supabase } from '../supabase';
+import './dashboard.css';
+
+const db: any = supabase;
+
+const REDES = [
+  { key: 'instagram', label: 'Instagram', placeholder: '@turestaurante o URL' },
+  { key: 'tiktok', label: 'TikTok', placeholder: '@turestaurante o URL' },
+  { key: 'facebook', label: 'Facebook', placeholder: 'usuario o URL' },
+  { key: 'youtube', label: 'YouTube', placeholder: '@canal o URL' },
+  { key: 'website', label: 'Sitio web', placeholder: 'https://…' },
+] as const;
+type RedKey = typeof REDES[number]['key'];
+type Scope = Record<string, 'chain' | 'local'>;
+
+const num = (n: number | string | null | undefined, max = 1) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: max }).format(Number(n || 0));
+const money = (n: number, cur = 'ARS') => new Intl.NumberFormat('es-AR', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(Number(n || 0));
+const fecha = (d: string) => new Date(d).toLocaleDateString('es-AR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const KIND: Record<string, string> = { purchase: 'Compra de créditos', grant: 'Crédito otorgado', adjust: 'Ajuste', usage: 'Uso' };
+const FEATURE: Record<string, string> = { asistente: 'Asistente de comidas', reporte: 'Reporte con IA' };
+
+const MiCuentaPage: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
+  const { chainId } = useParams<{ chainId: string }>();
+  const [loading, setLoading] = useState(true);
+  const [chain, setChain] = useState<any>(null);
+  const [plans, setPlans] = useState<any[]>([]);
+  const [cuenta, setCuenta] = useState<any>(null);
+  const [paquetes, setPaquetes] = useState<any[]>([]);
+  const [mov, setMov] = useState<any[]>([]);
+
+  // Datos de la cadena (formulario)
+  const [name, setName] = useState('');
+  const [legal, setLegal] = useState('');
+  const [fiscal, setFiscal] = useState('');
+  const [urls, setUrls] = useState<Record<RedKey, string>>({ instagram: '', tiktok: '', facebook: '', youtube: '', website: '' });
+  const [scope, setScope] = useState<Scope>({});
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const logoInput = useRef<HTMLInputElement>(null);
+  const [saving, setSaving] = useState(false);
+  const [msgDatos, setMsgDatos] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Plan (super admin)
+  const [planSel, setPlanSel] = useState('');
+  const [msgPlan, setMsgPlan] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [savingPlan, setSavingPlan] = useState(false);
+
+  // Crédito (super admin)
+  const [otorgar, setOtorgar] = useState('');
+  const [nota, setNota] = useState('');
+  const [msgCred, setMsgCred] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [savingCred, setSavingCred] = useState(false);
+
+  const load = async () => {
+    if (!chainId) return;
+    const [c, p, a, k, l, f]: any[] = await Promise.all([
+      db.from('chains').select('*').eq('id', chainId).single(),
+      db.from('plans').select('*').eq('active', true).order('sort_order').order('name'),
+      db.from('chain_accounts').select('*').eq('chain_id', chainId).maybeSingle(),
+      db.from('ai_credit_packages').select('*').eq('active', true).order('sort_order').order('credits'),
+      db.from('ai_credit_ledger').select('*').eq('chain_id', chainId).order('created_at', { ascending: false }).limit(200),
+      db.from('chain_fiscal').select('*').eq('chain_id', chainId).maybeSingle(),
+    ]);
+    if (c.data) {
+      setChain(c.data);
+      setName(c.data.name || '');
+      setLegal(f.data?.legal_name || '');
+      setFiscal(f.data?.fiscal_address || '');
+      setUrls({ instagram: c.data.instagram_url || '', tiktok: c.data.tiktok_url || '', facebook: c.data.facebook_url || '', youtube: c.data.youtube_url || '', website: c.data.website_url || '' });
+      setScope((c.data.social_scope || {}) as Scope);
+    }
+    setPlans(p.data || []);
+    setCuenta(a.data || null);
+    setPlanSel(a.data?.plan_id || '');
+    setPaquetes(k.data || []);
+    setMov(l.data || []);
+    setLoading(false);
+  };
+  useEffect(() => { setLoading(true); load(); /* eslint-disable-next-line */ }, [chainId]);
+
+  const planActual = useMemo(() => plans.find(p => p.id === cuenta?.plan_id) || null, [plans, cuenta]);
+  const saldo = Number(cuenta?.ai_credits || 0);
+
+  const usoMes = useMemo(() => {
+    const desde = new Date(); desde.setDate(1); desde.setHours(0, 0, 0, 0);
+    const por: Record<string, number> = {};
+    mov.filter(m => m.kind === 'usage' && new Date(m.created_at) >= desde).forEach(m => { por[m.feature || 'otro'] = (por[m.feature || 'otro'] || 0) + Math.abs(Number(m.delta)); });
+    return por;
+  }, [mov]);
+
+  const elegirLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setLogoFile(f);
+    setLogoPreview(URL.createObjectURL(f));
+  };
+
+  const guardarDatos = async () => {
+    if (!chain) return;
+    if (!name.trim()) { setMsgDatos({ type: 'error', text: 'El nombre no puede quedar vacío.' }); return; }
+    setSaving(true); setMsgDatos(null);
+    const cambios: Record<string, any> = {
+      name: name.trim(),
+      social_scope: Object.fromEntries(Object.entries(scope).filter(([, v]) => v === 'chain')),
+    };
+    REDES.forEach(r => { cambios[`${r.key}_url`] = urls[r.key].trim() || null; });
+    if (logoFile) {
+      const nombre = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${logoFile.name.split('.').pop()}`;
+      const { error: upErr } = await supabase.storage.from('logos').upload(nombre, logoFile);
+      if (upErr) { setSaving(false); setMsgDatos({ type: 'error', text: upErr.message || 'No se pudo subir la imagen.' }); return; }
+      cambios.logo_url = supabase.storage.from('logos').getPublicUrl(nombre).data.publicUrl;
+    }
+    const r1 = await db.from('chains').update(cambios).eq('id', chain.id);
+    const r2 = r1.error ? r1 : await db.from('chain_fiscal').upsert({ chain_id: chain.id, legal_name: legal.trim() || null, fiscal_address: fiscal.trim() || null, updated_at: new Date().toISOString() }, { onConflict: 'chain_id' });
+    const error = r2.error;
+    setSaving(false);
+    if (error) { setMsgDatos({ type: 'error', text: error.message || 'No se pudieron guardar los cambios.' }); return; }
+    setLogoFile(null); setLogoPreview(null);
+    setMsgDatos({ type: 'success', text: 'Datos guardados.' });
+    load();
+  };
+
+  const guardarPlan = async () => {
+    if (!chainId) return;
+    setSavingPlan(true); setMsgPlan(null);
+    const cambio = (planSel || null) !== (cuenta?.plan_id || null);
+    const fila: any = { chain_id: chainId, plan_id: planSel || null, updated_at: new Date().toISOString() };
+    if (cambio) fila.plan_since = planSel ? new Date().toISOString().slice(0, 10) : null;
+    const { error } = await db.from('chain_accounts').upsert(fila, { onConflict: 'chain_id' });
+    setSavingPlan(false);
+    if (error) { setMsgPlan({ type: 'error', text: error.message || 'No se pudo guardar el plan.' }); return; }
+    setMsgPlan({ type: 'success', text: 'Plan actualizado.' });
+    load();
+  };
+
+  const otorgarCreditos = async () => {
+    const n = Number(otorgar.replace(',', '.'));
+    if (!chainId || !Number.isFinite(n) || n === 0) { setMsgCred({ type: 'error', text: 'Ingresa una cantidad de créditos distinta de cero.' }); return; }
+    setSavingCred(true); setMsgCred(null);
+    const { error } = await db.rpc('ai_grant', { p_chain: chainId, p_credits: n, p_kind: n > 0 ? 'grant' : 'adjust', p_note: nota });
+    setSavingCred(false);
+    if (error) { setMsgCred({ type: 'error', text: error.message || 'No se pudo registrar.' }); return; }
+    setOtorgar(''); setNota('');
+    setMsgCred({ type: 'success', text: n > 0 ? 'Créditos agregados.' : 'Ajuste registrado.' });
+    load();
+  };
+
+  if (loading) return <div className="flex flex-col items-center justify-center py-32 gap-4"><Loader2 className="animate-spin text-indigo-600" size={48} /></div>;
+  if (!chain) return <p className="text-center py-32 text-gray-400 font-bold">No se encontró el restaurante.</p>;
+
+  const Msg = ({ m }: { m: { type: 'success' | 'error'; text: string } | null }) => m ? (
+    <div className="gd-msg" data-kind={m.type} role={m.type === 'error' ? 'alert' : 'status'}>
+      {m.type === 'success' ? <CheckCircle2 size={20} aria-hidden="true" /> : <AlertCircle size={20} aria-hidden="true" />}
+      <p>{m.text}</p>
+    </div>
+  ) : null;
+
+  const logo = logoPreview || chain.logo_url;
+  const campo = (label: string, value: string, onChange: (v: string) => void, placeholder = '', id?: string) => (
+    <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <span className="gd-muted">{label}</span>
+      <input id={id} className="gd-input" value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)} />
+    </label>
+  );
+
+  return (
+    <div className="gdash">
+      <div>
+        <h1 className="gd-heading">Mi cuenta</h1>
+        <p className="gd-muted">Datos de {chain.name}, plan contratado y crédito de IA.</p>
+      </div>
+
+      {/* 1. Datos del restaurante */}
+      <section className="gd-card" aria-labelledby="mc-datos">
+        <div>
+          <h2 id="mc-datos" className="gd-heading">Datos del restaurante</h2>
+          <p className="gd-muted">Valen para toda la cadena. Los datos fiscales no se muestran a los comensales.</p>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div style={{ width: 72, height: 72, borderRadius: 16, overflow: 'hidden', border: '1px solid var(--gd-border)', background: 'var(--gd-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            {logo ? <img src={logo} alt="Logo del restaurante" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Store size={28} aria-hidden="true" />}
+          </div>
+          <div>
+            <button type="button" className="gd-btn" onClick={() => logoInput.current?.click()}><Upload size={16} aria-hidden="true" /> {logo ? 'Cambiar imagen' : 'Subir imagen'}</button>
+            <input ref={logoInput} type="file" accept="image/*" className="hidden" style={{ display: 'none' }} onChange={elegirLogo} aria-label="Imagen del restaurante" />
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
+          {campo('Nombre del restaurante', name, setName, '', 'mc-nombre')}
+          {campo('Razón social', legal, setLegal, 'Nombre legal de la empresa')}
+          {campo('Dirección fiscal', fiscal, setFiscal, 'Calle, número, ciudad')}
+        </div>
+
+        <div>
+          <h3 style={{ fontWeight: 500, margin: '8px 0 4px' }}>Redes sociales y sitio web</h3>
+          <p className="gd-muted">Para cada una elige si es la misma en todos los locales o si cada local tiene la suya. Las generales reemplazan a las de los locales cuando el comensal las ve.</p>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {REDES.map(r => {
+            const general = scope[r.key] === 'chain';
+            return (
+              <div key={r.key} style={{ display: 'grid', gridTemplateColumns: 'minmax(90px, 120px) auto 1fr', gap: 12, alignItems: 'center' }}>
+                <span style={{ fontWeight: 500 }}>{r.label}</span>
+                <div role="group" aria-label={`Alcance de ${r.label}`} style={{ display: 'inline-flex', border: '1px solid var(--gd-line)', borderRadius: 8, overflow: 'hidden' }}>
+                  {([['chain', 'General'], ['local', 'Por local']] as const).map(([v, t]) => {
+                    const activo = (v === 'chain') === general;
+                    return (
+                      <button key={v} type="button" aria-pressed={activo} onClick={() => setScope(s => ({ ...s, [r.key]: v }))}
+                        style={{ padding: '10px 14px', minHeight: 44, border: 0, cursor: 'pointer', font: 'inherit', background: activo ? 'var(--gd-accent-strong)' : 'transparent', color: activo ? '#fff' : 'var(--gd-text)' }}>{t}</button>
+                    );
+                  })}
+                </div>
+                {general ? (
+                  <input className="gd-input" aria-label={`${r.label} de la cadena`} value={urls[r.key]} placeholder={r.placeholder} onChange={e => setUrls(u => ({ ...u, [r.key]: e.target.value }))} />
+                ) : (
+                  <span className="gd-muted">Cada local la define en su ficha (<Link to={`/super-admin/chain/${chain.id}/locals`} style={{ textDecoration: 'underline' }}>Locales</Link>).</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <Msg m={msgDatos} />
+        <div className="gd-fee-actions">
+          <button type="button" className="gd-btn gd-btn-primary gd-push" onClick={guardarDatos} disabled={saving}>
+            {saving ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />} Guardar datos
+          </button>
+        </div>
+      </section>
+
+      {/* 2. Plan contratado */}
+      <section className="gd-card" aria-labelledby="mc-plan">
+        <div>
+          <h2 id="mc-plan" className="gd-heading">Plan de Gustati</h2>
+          <p className="gd-muted">El plan que tiene contratado el restaurante.</p>
+        </div>
+        {planActual ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <p className="gd-display">{planActual.name}</p>
+            {planActual.description && <p className="gd-muted">{planActual.description}</p>}
+            <p>
+              {planActual.price_monthly != null ? <strong>{money(planActual.price_monthly, planActual.currency)} / mes</strong> : <span className="gd-muted">Precio a convenir</span>}
+              {cuenta?.plan_since && <span className="gd-muted"> · desde {new Date(cuenta.plan_since + 'T00:00:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>}
+            </p>
+            {(planActual.features || []).length > 0 && (
+              <ul style={{ margin: 0, paddingLeft: 20, listStyle: "disc" }}>{planActual.features.map((f: string) => <li key={f}>{f}</li>)}</ul>
+            )}
+          </div>
+        ) : (
+          <p className="gd-muted">Todavía no tiene un plan asignado. Escribe al equipo de Gustati para contratar uno.</p>
+        )}
+        {isSuper && (
+          <>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 360 }}>
+              <span className="gd-muted">Asignar plan (solo Gustati)</span>
+              <select className="gd-input" value={planSel} onChange={e => setPlanSel(e.target.value)}>
+                <option value="">Sin plan</option>
+                {plans.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
+            <Msg m={msgPlan} />
+            <div className="gd-fee-actions">
+              <button type="button" className="gd-btn gd-btn-primary gd-push" onClick={guardarPlan} disabled={savingPlan || (planSel || '') === (cuenta?.plan_id || '')}>
+                {savingPlan ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />} Guardar plan
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* 3. Crédito de IA */}
+      <section className="gd-card" aria-labelledby="mc-ia">
+        <div>
+          <h2 id="mc-ia" className="gd-heading">Crédito de IA</h2>
+          <p className="gd-muted">Se usa en el asistente de comidas de los comensales y en los reportes con IA.</p>
+        </div>
+
+        <dl className="gd-strip">
+          <div><dt>Saldo disponible</dt><dd className="gd-display">{num(saldo)}</dd><dd className="gd-hint">créditos</dd></div>
+          {(Object.entries(usoMes) as [string, number][]).map(([f, v]) => (
+            <div key={f}><dt>{FEATURE[f] || f} (este mes)</dt><dd className="gd-display">{num(v as number)}</dd><dd className="gd-hint">créditos usados</dd></div>
+          ))}
+          {Object.keys(usoMes).length === 0 && <div><dt>Uso este mes</dt><dd className="gd-display">0</dd><dd className="gd-hint">créditos usados</dd></div>}
+        </dl>
+
+        {saldo <= 0 && (
+          <div className="gd-msg" data-kind="error" role="alert">
+            <AlertCircle size={20} aria-hidden="true" />
+            <p>Sin crédito: el asistente de comidas y los reportes con IA están desactivados hasta que se recargue el saldo.</p>
+          </div>
+        )}
+
+        <div>
+          <h3 style={{ fontWeight: 500, margin: '0 0 8px' }}>Paquetes de créditos</h3>
+          {paquetes.length === 0 ? <p className="gd-muted">Todavía no hay paquetes disponibles.</p> : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+              {paquetes.map(p => (
+                <div key={p.id} style={{ border: '1px solid var(--gd-line)', borderRadius: 12, padding: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <p style={{ fontWeight: 500 }}>{p.name}</p>
+                  <p className="gd-display" style={{ fontSize: 24 }}>{num(p.credits, 0)} <span className="gd-muted" style={{ fontSize: 14 }}>créditos</span></p>
+                  <p>{money(p.price, p.currency)}</p>
+                  <button type="button" className="gd-btn" disabled title="El pago online todavía no está habilitado">Comprar (próximamente)</button>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="gd-muted" style={{ marginTop: 8 }}>El pago online se habilitará pronto. Mientras tanto, pide la recarga al equipo de Gustati.</p>
+        </div>
+
+        {isSuper && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, width: 160 }}>
+              <span className="gd-muted">Créditos (usa − para ajustar)</span>
+              <input className="gd-input" inputMode="decimal" value={otorgar} onChange={e => setOtorgar(e.target.value)} placeholder="1000" />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 200 }}>
+              <span className="gd-muted">Nota (opcional)</span>
+              <input className="gd-input" value={nota} onChange={e => setNota(e.target.value)} placeholder="Compra por transferencia, bonificación…" />
+            </label>
+            <button type="button" className="gd-btn gd-btn-primary" onClick={otorgarCreditos} disabled={savingCred}>
+              {savingCred ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />} Registrar créditos
+            </button>
+          </div>
+        )}
+        <Msg m={msgCred} />
+
+        <div>
+          <h3 style={{ fontWeight: 500, margin: '0 0 8px' }}>Últimos movimientos</h3>
+          {mov.length === 0 ? <p className="gd-muted">Todavía no hay movimientos.</p> : (
+            <div className="gd-fee-wrap">
+              <table className="gd-fee-table">
+                <thead><tr><th scope="col">Fecha</th><th scope="col">Detalle</th><th scope="col" style={{ textAlign: 'right' }}>Créditos</th></tr></thead>
+                <tbody>
+                  {mov.slice(0, 20).map(m => (
+                    <tr key={m.id}>
+                      <td className="gd-muted">{fecha(m.created_at)}</td>
+                      <td>{m.kind === 'usage' ? (FEATURE[m.feature] || 'Uso de IA') : KIND[m.kind]}{m.note ? <span className="gd-muted"> · {m.note}</span> : null}</td>
+                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{Number(m.delta) > 0 ? '+' : ''}{num(m.delta, 2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+        <p className="gd-muted" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Sparkles size={14} aria-hidden="true" /> Cada respuesta del asistente o reporte descuenta créditos según lo que consume.</p>
+      </section>
+    </div>
+  );
+};
+
+export default MiCuentaPage;
