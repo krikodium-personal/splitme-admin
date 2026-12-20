@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabase';
-import { Plus, Search, AlertTriangle, ArrowUpRight } from 'lucide-react';
+import { Plus, Search, AlertTriangle, ArrowUpRight, ChevronDown, Check } from 'lucide-react';
 import { Chain, MENU_MODES } from '../types';
 import NewRestaurantModal from '../components/NewRestaurantModal';
 import PlatformFeePanel from '../components/PlatformFeePanel';
@@ -18,6 +18,11 @@ const SuperAdminPage: React.FC<{ view?: 'resultados' | 'restaurantes' | 'configu
   const [searchTerm, setSearchTerm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState<'mes' | 'anio'>('mes');
+  // Plan de cada restaurante (chain_accounts) y menú de cambio rápido
+  const [planes, setPlanes] = useState<{ id: string; name: string; active: boolean }[]>([]);
+  const [planDe, setPlanDe] = useState<Record<string, string | null>>({});
+  const [menuPlan, setMenuPlan] = useState<string | null>(null);
+  const [guardandoPlan, setGuardandoPlan] = useState<string | null>(null);
   const [negocio, setNegocio] = useState<{ cargado: boolean; error?: string; cargos: { chainId: string; mes: string; monto: number }[]; tiers: PlatformFeeTier[] }>({ cargado: false, cargos: [], tiers: [] });
 
   useEffect(() => {
@@ -106,6 +111,13 @@ const SuperAdminPage: React.FC<{ view?: 'resultados' | 'restaurantes' | 'configu
       
       if (fetchError) throw fetchError;
       if (data) setRestaurants(data as any);
+      const db = supabase as any;
+      const [pl, ca] = await Promise.all([
+        db.from('plans').select('id, name, active').order('sort_order').order('name'),
+        db.from('chain_accounts').select('chain_id, plan_id'),
+      ]);
+      setPlanes(pl.data || []);
+      setPlanDe(Object.fromEntries((ca.data || []).map((a: any) => [a.chain_id, a.plan_id])));
     } catch (err: any) {
       setError(err.message || "No se pudieron cargar los restaurantes.");
     } finally {
@@ -114,6 +126,28 @@ const SuperAdminPage: React.FC<{ view?: 'resultados' | 'restaurantes' | 'configu
   };
 
   const handleOpenNew = () => setShowModal(true);
+
+  // Cerrar el menú de plan con Escape o al tocar fuera
+  useEffect(() => {
+    if (!menuPlan) return;
+    const cerrar = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as HTMLElement).closest?.('.gd-plan-pick')) setMenuPlan(null);
+    };
+    document.addEventListener('mousedown', cerrar);
+    document.addEventListener('keydown', cerrar);
+    return () => { document.removeEventListener('mousedown', cerrar); document.removeEventListener('keydown', cerrar); };
+  }, [menuPlan]);
+
+  const cambiarPlan = async (chainId: string, planId: string | null) => {
+    setMenuPlan(null);
+    if ((planDe[chainId] || null) === planId) return;
+    setGuardandoPlan(chainId);
+    const fila = { chain_id: chainId, plan_id: planId, plan_since: planId ? new Date().toISOString().slice(0, 10) : null, updated_at: new Date().toISOString() };
+    const { error: err } = await (supabase as any).from('chain_accounts').upsert(fila, { onConflict: 'chain_id' });
+    setGuardandoPlan(null);
+    if (err) { setError(err.message || 'No se pudo cambiar el plan.'); return; }
+    setPlanDe(m => ({ ...m, [chainId]: planId }));
+  };
 
   const handleCardClick = (id: string) => {
     navigate(`/super-admin/chain/${id}`);
@@ -270,7 +304,7 @@ const SuperAdminPage: React.FC<{ view?: 'resultados' | 'restaurantes' | 'configu
         ) : filteredRestaurants.length > 0 ? (
           <ul className="gd-rest-grid">
             {filteredRestaurants.map(rest => (
-              <li key={rest.id} className="gd-rest" onClick={() => handleCardClick(rest.id)}>
+              <li key={rest.id} className={`gd-rest${menuPlan === rest.id ? ' is-menu' : ''}`} onClick={() => handleCardClick(rest.id)}>
                 <div className="gd-rest-top">
                   <div className="gd-logo">
                     {rest.logo_url ? (
@@ -285,6 +319,41 @@ const SuperAdminPage: React.FC<{ view?: 'resultados' | 'restaurantes' | 'configu
                   </div>
                 </div>
                 <p className="gd-muted">{MENU_MODES.find(m => m.value === rest.menu_mode)?.title}</p>
+                {(() => {
+                  const actual = planes.find(p => p.id === planDe[rest.id]);
+                  const abierto = menuPlan === rest.id;
+                  return (
+                    <div className="gd-plan-pick" onClick={e => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className={`gd-plan-chip${actual ? '' : ' is-none'}`}
+                        aria-haspopup="menu"
+                        aria-expanded={abierto}
+                        aria-label={`Plan de ${rest.name}: ${actual?.name || 'sin plan'}. Cambiar plan`}
+                        disabled={guardandoPlan === rest.id}
+                        onClick={() => setMenuPlan(abierto ? null : rest.id)}
+                      >
+                        {guardandoPlan === rest.id ? 'Guardando…' : actual ? `Plan ${actual.name}` : 'Sin plan'}
+                        <ChevronDown size={14} aria-hidden="true" />
+                      </button>
+                      {abierto && (
+                        <ul className="gd-plan-menu" role="menu" aria-label={`Planes para ${rest.name}`}>
+                          {[...planes.filter(p => p.active || p.id === planDe[rest.id]), { id: '', name: 'Sin plan', active: true }].map(p => {
+                            const sel = (planDe[rest.id] || '') === p.id;
+                            return (
+                              <li key={p.id || 'none'} role="none">
+                                <button type="button" role="menuitemradio" aria-checked={sel} onClick={() => cambiarPlan(rest.id, p.id || null)}>
+                                  <span>{p.id ? `Plan ${p.name}` : p.name}</span>
+                                  {sel && <Check size={16} aria-hidden="true" />}
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })()}
                 <button
                   type="button"
                   className="gd-btn"

@@ -186,6 +186,31 @@
 .gd-logo { width: 48px; height: 48px; flex: none; border-radius: var(--gd-r-md); overflow: hidden; background: var(--gd-border); display: flex; align-items: center; justify-content: center; font-weight: 500; color: var(--gd-muted); }
 .gd-logo img { width: 100%; height: 100%; object-fit: cover; }
 .gd-rest h3 { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.5; }
+.gd-rest { position: relative; }
+.gd-rest.is-menu { z-index: 5; transform: none; }
+.gd-plan-pick { position: relative; align-self: flex-start; margin-top: -12px; }
+.gd-plan-chip {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 4px 12px; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 500; color: #9a3f0f;
+  background: var(--gd-accent-soft); border: 1px solid transparent; border-radius: 999px;
+  transition: border-color var(--gd-fast) var(--gd-ease);
+}
+.gd-plan-chip:hover, .gd-plan-chip[aria-expanded="true"] { border-color: var(--gd-accent); }
+.gd-plan-chip:focus-visible { outline: 2px solid var(--gd-accent); outline-offset: 2px; }
+.gd-plan-chip.is-none { color: var(--gd-muted); background: var(--gd-border); }
+.tema-oscuro .gd-plan-chip { color: var(--gd-text); }
+.tema-oscuro .gd-plan-chip.is-none { color: var(--gd-muted); background: var(--gd-line); }
+.gd-plan-chip:disabled { cursor: progress; opacity: .7; }
+.gd-plan-menu {
+  position: absolute; top: calc(100% + 4px); left: 0; min-width: 200px; margin: 0; padding: 4px; list-style: none;
+  background: var(--gd-surface); border: 1px solid var(--gd-line); border-radius: var(--gd-r-md); box-shadow: var(--gd-shadow);
+}
+.gd-plan-menu button {
+  display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 8px 12px;
+  font: inherit; font-size: 14px; color: var(--gd-text); text-align: left; background: none; border: 0; border-radius: var(--gd-r-sm); cursor: pointer;
+}
+.gd-plan-menu button:hover, .gd-plan-menu button:focus-visible { background: var(--gd-accent-soft); outline: none; }
+.gd-plan-menu button[aria-checked="true"] { font-weight: 500; }
 .gd-skel-card { height: 168px; border-radius: var(--gd-r-lg); }
 .gd-banner { display: flex; align-items: center; gap: 16px; padding: 16px 24px; border: 1px solid var(--gd-text); border-radius: var(--gd-r-lg); }
 .gd-banner p { flex: 1; }
