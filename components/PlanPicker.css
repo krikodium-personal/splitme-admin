@@ -1,0 +1,28 @@
+/* Selector rápido de plan (super admin). Colores propios con las variables del panel cuando existen. */
+.gd-plan-pick { position: relative; display: inline-block; }
+.gd-plan-chip {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 4px 12px; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 500; line-height: 1.4; color: #9a3f0f;
+  background: var(--gd-accent-soft, #fbe9dc); border: 1px solid transparent; border-radius: 999px;
+  transition: border-color 100ms ease-in-out;
+}
+.gd-plan-chip:hover, .gd-plan-chip[aria-expanded="true"] { border-color: var(--gd-accent, #dc6e2d); }
+.gd-plan-chip:focus-visible { outline: 2px solid var(--gd-accent, #dc6e2d); outline-offset: 2px; }
+.gd-plan-chip.is-none { color: var(--gd-muted, #7a6a5f); background: var(--gd-border, #f0e8dc); }
+.gd-plan-chip:disabled { cursor: progress; opacity: .7; }
+.gd-plan-menu {
+  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 200px; margin: 0; padding: 4px; list-style: none;
+  background: var(--gd-surface, #ffffff); border: 1px solid var(--gd-line, #e2d6c4); border-radius: 8px;
+  box-shadow: var(--gd-shadow, rgba(59, 40, 32, 0.12) 0px 2px 8px 0px);
+}
+.gd-plan-menu button {
+  display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 8px 12px;
+  font: inherit; font-size: 14px; font-weight: 400; color: var(--gd-text, #3b2820); text-align: left; background: none; border: 0; border-radius: 4px; cursor: pointer;
+}
+.gd-plan-menu button:hover, .gd-plan-menu button:focus-visible { background: var(--gd-accent-soft, #fbe9dc); outline: none; }
+.gd-plan-menu button[aria-checked="true"] { font-weight: 500; }
+.tema-oscuro .gd-plan-chip { color: #ece6dd; background: rgba(220, 110, 45, 0.2); }
+.tema-oscuro .gd-plan-chip.is-none { color: #a79e95; background: #2d2825; }
+.tema-oscuro .gd-plan-menu { background: #171412; border-color: #2d2825; box-shadow: rgba(0, 0, 0, 0.4) 0px 2px 8px 0px; }
+.tema-oscuro .gd-plan-menu button { color: #ece6dd; }
+.tema-oscuro .gd-plan-menu button:hover, .tema-oscuro .gd-plan-menu button:focus-visible { background: rgba(220, 110, 45, 0.2); }

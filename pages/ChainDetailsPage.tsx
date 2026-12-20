@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { MoreVertical, Copy, Edit3, ArrowLeft, Store, Plus, MapPin, Key, ExternalLink, Loader2, CheckCircle2, AlertTriangle, Save, X, Trash2, Users, TrendingUp, ShoppingBag, Percent, Wallet, Receipt } from 'lucide-react';
 import { supabase } from '../supabase';
 import PlatformFeePanel from '../components/PlatformFeePanel';
+import PlanPicker from '../components/PlanPicker';
 import { resolveFeeTier, formatFeePercent, PlatformFeeTier } from '../lib/platformFee';
 import { Chain, MenuMode, MENU_MODES, Restaurant } from '../types';
 import NewRestaurantModal from '../components/NewRestaurantModal';
@@ -301,6 +302,11 @@ const ChainDetailsPage: React.FC<{ isSuper?: boolean; canEditLocals?: boolean; c
                 </button>
               )}
             </div>
+            {isSuper && (
+              <div className="mt-2">
+                <PlanPicker chainId={chain.id} chainName={chain.name} onError={t => setMessage({ type: 'error', text: t })} />
+              </div>
+            )}
           </div>
         </div>
       </div>
